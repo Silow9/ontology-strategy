@@ -41,7 +41,7 @@ Compared with upstream Semantica, this repository changes the following:
 | **Reasoning loop** | The focus moves from browsing a graph to reasoning about a question. Each round returns a verdict, the facts behind it, and possible next decisions. An accepted decision is written back to the session, so rounds build on each other |
 | **Interface** | All features share one interface. Home shows the workspaces as a star map. Reasoning unfolds step by step as facts, rules, inferences, and a verdict. The graph canvas lets you switch saved graphs and view node data in place |
 | **Libraries** | Documents are managed in libraries, each with a name and description. txt, Markdown, HTML, CSV, JSON, DOCX, XLSX, and text-layer PDFs are parsed inside the server. Web pages, RSS feeds, APIs, SQL, email, Git repositories, MCP, and Parquet can be imported directly |
-| **Node data** | A node can bind to a SQL database or a Cube view through `data_binding`. PostgreSQL, MySQL, MariaDB, SQL Server, and Oracle are supported. Query results feed into reasoning as live data |
+| **Node data** | A node can bind to a SQL database through `data_binding`, with PostgreSQL, MySQL, MariaDB, SQL Server, and Oracle supported. After connecting an external Cube, it can also bind to a Cube view. Query results feed into reasoning as live data |
 | **English and Chinese** | All interface text comes from one English–Chinese message table. The language follows the browser and remembers your last choice |
 | **Models** | LLM, embedding, and rerank endpoints are configured separately, all OpenAI-compatible, with base URL, model name, API key, and context length. LLM thinking mode can be off, on, or both. Graph building and reasoning both use these settings |
 
@@ -82,14 +82,7 @@ scripts/compose-up.sh
 
 The script runs `docker compose up -d --build` and removes the previous Explorer image. On Windows the window waits for Enter before closing; pass `--no-pause` to skip it. Any other arguments are passed through to `docker compose up`.
 
-Before the first start, fill in the Postgres connection for Cube in the root `.env`:
-
-```env
-CUBEJS_DB_HOST=
-CUBEJS_DB_NAME=
-CUBEJS_DB_USER=
-CUBEJS_DB_PASS=
-```
+This starts the Explorer and FalkorDB, with no extra configuration.
 
 If this machine has never built the Python dependency image, set `REUSE_DEPS_IMAGE` to a Python 3.13 slim image before the first build. See the comment in `docker-compose.yml` for the exact value.
 
@@ -119,7 +112,12 @@ Notes:
 
 - The frontend build goes to `semantica/static` and is served by the same process.
 - `SEMANTICA_ALLOW_ANONYMOUS=true` turns off authentication and is for local use only. Without it, the API returns 503.
-- For live Cube data on nodes, run Cube separately and set `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET`.
+
+### Optional: connect an external Cube
+
+The Explorer has a built-in Cube client but does not ship a Cube service. When nodes need to bind to Cube views, open the Models page, fill in the address and `CUBEJS_API_SECRET` of an existing Cube service in the **Cube (optional)** card, click Test connection, then Save. If the Explorer runs in Docker and Cube runs on the host, use `http://host.docker.internal:4000`.
+
+`SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET` can supply defaults; values saved on the page take precedence. Without Cube, SQL data bindings and everything else work as usual. The `cube/` directory holds a sample Cube model you can reuse when running your own Cube.
 
 ### Where data is stored
 

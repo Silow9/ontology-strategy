@@ -1,4 +1,4 @@
-"""Configure the OpenAI-compatible LLM, embedding, and rerank endpoints."""
+"""Configure the OpenAI-compatible model endpoints and the optional external Cube."""
 
 import asyncio
 from typing import Optional
@@ -6,6 +6,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from ..cube_client import CubeClient
+from ..cube_settings import CubeSettingsStore, probe_cube
 from ..model_settings import MODEL_KINDS, ModelSettingsStore, probe
 
 router = APIRouter(tags=["Model settings"])
@@ -79,3 +81,45 @@ async def test_model_settings(
         "thinking_mode": body.thinking_mode or saved.get("thinking_mode"),
     }
     return await asyncio.to_thread(probe, kind, candidate)
+
+
+class CubeEndpoint(BaseModel):
+    base_url: str = ""
+    api_secret: Optional[str] = None
+
+
+def get_cube_settings(request: Request) -> CubeSettingsStore:
+    store = getattr(request.app.state, "cube_settings", None)
+    if store is None:
+        raise HTTPException(status_code=503, detail="Cube settings are not ready.")
+    return store
+
+
+@router.get("/api/settings/cube")
+async def read_cube_settings(store: CubeSettingsStore = Depends(get_cube_settings)):
+    return store.public_view()
+
+
+@router.put("/api/settings/cube")
+async def save_cube_settings(body: CubeEndpoint, store: CubeSettingsStore = Depends(get_cube_settings)):
+    try:
+        store.update(body.base_url, body.api_secret)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return store.public_view()
+
+
+@router.delete("/api/settings/cube")
+async def clear_cube_settings(store: CubeSettingsStore = Depends(get_cube_settings)):
+    store.clear()
+    return store.public_view()
+
+
+@router.post("/api/settings/cube/test")
+async def test_cube_settings(body: CubeEndpoint, store: CubeSettingsStore = Depends(get_cube_settings)):
+    saved = store.resolved()
+    client = CubeClient(
+        body.base_url or saved["base_url"],
+        saved["api_secret"] if body.api_secret is None else body.api_secret,
+    )
+    return await probe_cube(client)

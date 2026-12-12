@@ -244,24 +244,144 @@ function ModelCard({
   );
 }
 
+type CubeView = {
+  base_url: string;
+  has_api_secret: boolean;
+  configured: boolean;
+  source: EndpointView["source"];
+};
+
+function CubeCard({ view, onSaved }: { view: CubeView; onSaved: (next: CubeView) => void }) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState({ base_url: view.base_url, api_secret: "" });
+  const [busy, setBusy] = useState<ActionId | null>(null);
+  const [result, setResult] = useState<ProbeResult | null>(null);
+
+  useEffect(() => {
+    setDraft({ base_url: view.base_url, api_secret: "" });
+  }, [view.base_url]);
+
+  const body = () => JSON.stringify({ base_url: draft.base_url, api_secret: draft.api_secret ? draft.api_secret : null });
+
+  const requests: Record<ActionId, () => Promise<void>> = {
+    save: async () => {
+      const response = await fetch("/api/settings/cube", { method: "PUT", headers: { "Content-Type": "application/json" }, body: body() });
+      if (!response.ok) throw new Error(await readError(response));
+      onSaved(await response.json() as CubeView);
+      setResult({ ok: true, detail: t("models.saved") });
+    },
+    test: async () => {
+      const response = await fetch("/api/settings/cube/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: body() });
+      if (!response.ok) throw new Error(await readError(response));
+      setResult(await response.json() as ProbeResult);
+    },
+    clear: async () => {
+      const response = await fetch("/api/settings/cube", { method: "DELETE" });
+      if (!response.ok) throw new Error(await readError(response));
+      onSaved(await response.json() as CubeView);
+      setResult({ ok: true, detail: t("models.cleared") });
+    },
+  };
+
+  async function run(action: ActionId) {
+    setBusy(action);
+    setResult(null);
+    try {
+      await requests[action]();
+    } catch (reason: unknown) {
+      setResult({ ok: false, detail: reason instanceof Error ? reason.message : "Request failed" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const actions: { id: ActionId; labelKey: MessageKey; icon: typeof Save; className: string }[] = [
+    { id: "test", labelKey: "models.test", icon: PlugZap, className: "ws-btn ws-btn--ghost" },
+    { id: "clear", labelKey: "models.clear", icon: Trash2, className: "ws-btn ws-btn--ghost" },
+    { id: "save", labelKey: "models.save", icon: Save, className: "ws-btn ws-btn--primary" },
+  ];
+
+  const fields: { key: "base_url" | "api_secret"; labelKey: MessageKey; placeholder: string; type: string }[] = [
+    { key: "base_url", labelKey: "models.baseUrl", placeholder: "http://host.docker.internal:4000", type: "text" },
+    {
+      key: "api_secret",
+      labelKey: "models.cubeSecret",
+      placeholder: view.has_api_secret ? t("models.cubeSecretKept") : t("models.cubeSecretPlaceholder"),
+      type: "password",
+    },
+  ];
+
+  return (
+    <section className="ws-card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <h3 className="ws-title" style={{ fontSize: 15, flex: 1 }}>{t("models.cube")}</h3>
+        <span className="ws-pill ws-pill--mono">{t(sourceLabels[view.source])}</span>
+        {view.configured
+          ? <CheckCircle2 size={15} color="var(--ws-green)" />
+          : <AlertCircle size={15} color="var(--ws-text-muted)" />}
+      </div>
+      <div className="ws-body" style={{ fontSize: 12 }}>{t("models.cubeHint")}</div>
+      {fields.map((field) => (
+        <label key={field.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span className="ws-body" style={{ fontSize: 11 }}>{t(field.labelKey)}</span>
+          <input
+            className="ws-input"
+            type={field.type}
+            autoComplete="off"
+            value={draft[field.key]}
+            placeholder={field.placeholder}
+            onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
+          />
+        </label>
+      ))}
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        {actions.map(({ id, labelKey, icon: Icon, className }) => (
+          <button key={id} className={className} disabled={busy !== null} onClick={() => void run(id)}>
+            {busy === id ? <Loader2 size={14} className="ws-spin" /> : <Icon size={14} />}
+            {t(labelKey)}
+          </button>
+        ))}
+      </div>
+      {result ? (
+        <div style={{ display: "flex", gap: 8, fontSize: 12, color: result.ok ? "var(--ws-green)" : "var(--ws-red)" }}>
+          {result.ok ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+          <span style={{ wordBreak: "break-all" }}>
+            {result.detail}
+            {result.latency_ms !== undefined ? ` · ${result.latency_ms} ms` : ""}
+          </span>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+async function readJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json() as Promise<T>;
+}
+
 export function ModelSettingsWorkspace() {
   const { t } = useI18n();
   const [settings, setSettings] = useState<SettingsView | null>(null);
+  const [cube, setCube] = useState<CubeView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/settings/models")
-      .then(async (response) => {
-        if (!response.ok) throw new Error(await readError(response));
-        return response.json() as Promise<SettingsView>;
-      })
+    const fail = (reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Request failed");
+    };
+    void readJson<SettingsView>("/api/settings/models")
       .then((view) => {
         if (active) setSettings(view);
       })
-      .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Request failed");
-      });
+      .catch(fail);
+    void readJson<CubeView>("/api/settings/cube")
+      .then((view) => {
+        if (active) setCube(view);
+      })
+      .catch(fail);
     return () => {
       active = false;
     };
@@ -283,6 +403,7 @@ export function ModelSettingsWorkspace() {
               <ModelCard key={card.kind} {...card} view={settings[card.kind]} onSaved={setSettings} />
             ))
             : null}
+          {cube ? <CubeCard view={cube} onSaved={setCube} /> : null}
         </div>
       </div>
     </div>

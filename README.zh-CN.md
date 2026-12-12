@@ -41,7 +41,7 @@ Ontology strategy把文档建成知识图谱，用日常语言提问。问题会
 | **推理闭环** | 从“查看图谱”变为“围绕问题推理”。每轮推理给出结论、依据和可选的下一步决策，采纳的决策会写回会话，多轮推理前后衔接 |
 | **前端界面** | 各项功能整合到同一界面。首页以星图展示各工作区；推理过程按事实、规则、推断、结论逐步呈现；图谱画布上可直接切换已保存的图谱、查看节点数据 |
 | **集成库** | 文档按库管理，每个库有名称和说明。支持 txt、Markdown、HTML、CSV、JSON、DOCX、XLSX 和含文本层的 PDF，在服务内直接解析；网页、RSS、API、SQL、邮件、Git 仓库、MCP 和 Parquet 也能直接导入 |
-| **节点数据** | 节点可通过 `data_binding` 绑定 SQL 数据库或 Cube 视图，支持 PostgreSQL、MySQL、MariaDB、SQL Server 和 Oracle。查询结果作为实时数据参与推理 |
+| **节点数据** | 节点可通过 `data_binding` 绑定 SQL 数据库，支持 PostgreSQL、MySQL、MariaDB、SQL Server 和 Oracle；连接外部 Cube 后，也可以绑定 Cube 视图。查询结果作为实时数据参与推理 |
 | **中英双语** | 界面文案统一由中英文对照表管理，默认跟随浏览器语言，也会记住上次的选择 |
 | **模型接入** | 可分别配置 OpenAI 兼容的 LLM、Embedding 和 Rerank 接口，包括地址、模型名、密钥和上下文长度。LLM 支持开启、关闭或同时保留思考模式。建图和推理都使用这里的配置 |
 
@@ -82,14 +82,7 @@ scripts/compose-up.sh
 
 脚本会执行 `docker compose up -d --build`，并清理旧的 Explorer 镜像。Windows 下窗口会等待回车后关闭，加 `--no-pause` 可跳过；其余参数会原样传给 `docker compose up`。
 
-首次启动前，在根目录的 `.env` 中填写 Cube 所需的 Postgres 连接：
-
-```env
-CUBEJS_DB_HOST=
-CUBEJS_DB_NAME=
-CUBEJS_DB_USER=
-CUBEJS_DB_PASS=
-```
+脚本会启动 Explorer 和 FalkorDB，不需要额外配置。
 
 如果本机还没有构建过 Python 依赖镜像，首次构建前需把 `REUSE_DEPS_IMAGE` 设为 Python 3.13 slim 镜像，具体写法见 `docker-compose.yml` 中的注释。
 
@@ -120,7 +113,12 @@ SEMANTICA_ALLOW_ANONYMOUS=true python -m uvicorn semantica.explorer.app:app --ho
 - 前端构建产物输出到 `semantica/static`，由上面的服务一并提供。
 - `SEMANTICA_ALLOW_ANONYMOUS=true` 表示免鉴权访问，仅限本机使用；不设置时接口会返回 503。
 - 图谱和集成库数据保存在 `~/.semantica/explorer/`。
-- 如需节点的 Cube 实时数据，请另行启动 Cube，并设置 `SEMANTICA_CUBE_URL` 和 `SEMANTICA_CUBE_API_SECRET`。
+
+### 可选：连接外部 Cube
+
+Explorer 内置 Cube 客户端，但不附带 Cube 服务。节点要绑定 Cube 视图时，在“模型”页的 **Cube（可选）** 卡片中填写已有 Cube 服务的地址和 `CUBEJS_API_SECRET`，点“测试连接”确认后保存即可。Explorer 跑在 Docker 里、Cube 跑在本机时，地址写 `http://host.docker.internal:4000`。
+
+也可以用环境变量 `SEMANTICA_CUBE_URL` 和 `SEMANTICA_CUBE_API_SECRET` 提供默认值，页面上保存的配置优先。不连接 Cube 时，SQL 数据绑定和其他功能都照常可用。仓库里的 `cube/` 目录是一份示例 Cube 模型，可供自建 Cube 时参考。
 
 ### 数据存放位置
 

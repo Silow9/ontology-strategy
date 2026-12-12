@@ -139,6 +139,8 @@ def create_app(
         app.state.document_store = DocumentStore(resolve_document_root())
         from .model_settings import ModelSettingsStore, resolve_settings_path
         app.state.model_settings = ModelSettingsStore(resolve_settings_path())
+        from .cube_settings import CubeSettingsStore, resolve_cube_settings_path
+        app.state.cube_settings = CubeSettingsStore(resolve_cube_settings_path())
         from .node_sql_store import NodeSqlStore, resolve_node_sql_path
         app.state.node_sql_store = NodeSqlStore(resolve_node_sql_path())
         from .graph_library import GraphLibrary, resolve_graph_root

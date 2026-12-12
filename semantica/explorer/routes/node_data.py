@@ -36,7 +36,11 @@ class ViewQuery(BaseModel):
 
 
 def get_cube_client(request: Request) -> CubeClient:
-    return getattr(request.app.state, "cube_client", None) or CubeClient.from_env()
+    override = getattr(request.app.state, "cube_client", None)
+    if override is not None:
+        return override
+    store = getattr(request.app.state, "cube_settings", None)
+    return store.client() if store is not None else CubeClient.from_env()
 
 
 def get_node_sql_store(request: Request) -> NodeSqlStore:

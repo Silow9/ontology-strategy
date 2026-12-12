@@ -33,8 +33,10 @@ services:
       SEMANTICA_RERANK_BASE_URL: ${SEMANTICA_RERANK_BASE_URL:-}
       SEMANTICA_RERANK_MODEL: ${SEMANTICA_RERANK_MODEL:-}
       SEMANTICA_RERANK_API_KEY: ${SEMANTICA_RERANK_API_KEY:-}
-      SEMANTICA_CUBE_URL: ${SEMANTICA_CUBE_URL:-http://cube:4000}
-      SEMANTICA_CUBE_API_SECRET: ${CUBEJS_API_SECRET:-molding-cube-dev}
+      # Optional external Cube. Values saved on the Explorer "Models" page
+      # override these; leave both empty to run without Cube.
+      SEMANTICA_CUBE_URL: ${SEMANTICA_CUBE_URL:-}
+      SEMANTICA_CUBE_API_SECRET: ${SEMANTICA_CUBE_API_SECRET:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -43,37 +45,8 @@ services:
     depends_on:
       falkordb:
         condition: service_started
-      cube:
-        condition: service_started
     ports:
       - "8000:8000"
-    networks:
-      - semantica
-    restart: unless-stopped
-
-  cube:
-    # Same release as the vendored source in cube-master (1.8.4).
-    image: ${CUBE_IMAGE:-cubejs/cube:latest}
-    environment:
-      # Same server as the linked Postgres connection. Values live in the
-      # git-ignored root .env; the Explorer signs with the same API secret.
-      CUBEJS_DB_TYPE: ${CUBEJS_DB_TYPE:-postgres}
-      CUBEJS_DB_HOST: ${CUBEJS_DB_HOST:?Set CUBEJS_DB_HOST in .env}
-      CUBEJS_DB_PORT: ${CUBEJS_DB_PORT:-5432}
-      CUBEJS_DB_NAME: ${CUBEJS_DB_NAME:?Set CUBEJS_DB_NAME in .env}
-      CUBEJS_DB_USER: ${CUBEJS_DB_USER:?Set CUBEJS_DB_USER in .env}
-      CUBEJS_DB_PASS: ${CUBEJS_DB_PASS:?Set CUBEJS_DB_PASS in .env}
-      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:-molding-cube-dev}
-      # Dev mode serves the Cube Playground for building the model, but it
-      # also stops Cube from checking request tokens. Enable it only while
-      # editing the model on a trusted machine.
-      CUBEJS_DEV_MODE: ${CUBEJS_DEV_MODE:-false}
-      # Single instance without Cube Store.
-      CUBEJS_CACHE_AND_QUEUE_DRIVER: ${CUBEJS_CACHE_AND_QUEUE_DRIVER:-memory}
-    volumes:
-      - ./cube:/cube/conf
-    ports:
-      - "127.0.0.1:4000:4000"
     networks:
       - semantica
     restart: unless-stopped

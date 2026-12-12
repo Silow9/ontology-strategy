@@ -252,7 +252,7 @@ class CubeClient:
 
     def _require_configured(self) -> None:
         if not self.configured:
-            raise CubeError(503, "cube_not_configured", "Cube is not configured. Set SEMANTICA_CUBE_URL and SEMANTICA_CUBE_API_SECRET.")
+            raise CubeError(503, "cube_not_configured", "Cube is not configured. Connect it on the Models page, or set SEMANTICA_CUBE_URL and SEMANTICA_CUBE_API_SECRET.")
 
     async def meta(self) -> dict[str, Any]:
         self._require_configured()
