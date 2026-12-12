@@ -50,6 +50,8 @@ The interface is in English and Chinese. Model endpoints are OpenAI-compatible L
 
 ## Quick Start
 
+### Docker
+
 Docker must be on PATH. On Windows, start Ontology strategy with:
 
 ```bat
@@ -65,6 +67,30 @@ scripts/compose-up.sh
 Both run `docker compose up -d --build` from the repository root, then remove the previous Explorer image. The interface is at http://127.0.0.1:8000. The Windows program waits for Enter before the window closes. Pass `--no-pause` to skip that wait. Extra arguments are forwarded to `docker compose up`.
 
 Cube reads Postgres from the root `.env`. Set `CUBEJS_DB_HOST`, `CUBEJS_DB_NAME`, `CUBEJS_DB_USER`, and `CUBEJS_DB_PASS` before the first start. On a machine that does not already have the local Python dependency image, set `REUSE_DEPS_IMAGE` to a Python 3.13 slim image for that first build.
+
+### Direct start
+
+From the repository root, with Python 3.11–3.13, install the Explorer extra, build the page once, then start the server:
+
+```sh
+pip install -e ".[explorer]"
+cd explorer && npm ci && npm run build && cd ..
+```
+
+On Windows (PowerShell):
+
+```powershell
+$env:SEMANTICA_ALLOW_ANONYMOUS = "true"
+python -m uvicorn semantica.explorer.app:app --host 127.0.0.1 --port 8000
+```
+
+On macOS or Linux:
+
+```sh
+SEMANTICA_ALLOW_ANONYMOUS=true python -m uvicorn semantica.explorer.app:app --host 127.0.0.1 --port 8000
+```
+
+`npm run build` writes the page to `semantica/static`, and that process serves it at http://127.0.0.1:8000. `SEMANTICA_ALLOW_ANONYMOUS=true` is for this local process only. Graphs and document libraries are stored under `~/.semantica/explorer/`. Live Cube queries still need a Cube service; set `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET` when you have one.
 
 <div align="center">
 

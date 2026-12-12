@@ -6,6 +6,8 @@ Ontology strategy continues [Semantica](https://github.com/semantica-agi/semanti
 
 ## Start
 
+### Quick Start
+
 Docker must be on PATH. On Windows, from the repository, run:
 
 ```bat
@@ -21,6 +23,30 @@ scripts/compose-up.sh
 Both run `docker compose up -d --build` from the repository root, then remove the previous Explorer image. Open http://127.0.0.1:8000. The Windows window waits for Enter. Pass `--no-pause` to skip that wait. Extra arguments are forwarded to `docker compose up`.
 
 Cube reads Postgres from the root `.env`. Set `CUBEJS_DB_HOST`, `CUBEJS_DB_NAME`, `CUBEJS_DB_USER`, and `CUBEJS_DB_PASS` before the first start. On a machine that does not already have the local Python dependency image, set `REUSE_DEPS_IMAGE` to a Python 3.13 slim image for that first build.
+
+### Direct start
+
+From the repository root, with Python 3.11–3.13:
+
+```sh
+pip install -e ".[explorer]"
+cd explorer && npm ci && npm run build && cd ..
+```
+
+On Windows (PowerShell):
+
+```powershell
+$env:SEMANTICA_ALLOW_ANONYMOUS = "true"
+python -m uvicorn semantica.explorer.app:app --host 127.0.0.1 --port 8000
+```
+
+On macOS or Linux:
+
+```sh
+SEMANTICA_ALLOW_ANONYMOUS=true python -m uvicorn semantica.explorer.app:app --host 127.0.0.1 --port 8000
+```
+
+The build writes the page to `semantica/static`. The server is http://127.0.0.1:8000. Graphs and document libraries are stored under `~/.semantica/explorer/`. Set `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET` when a Cube service is already running.
 
 ---
 
@@ -76,6 +102,8 @@ explorer/
 ## Troubleshooting
 
 If the window or shell says docker was not found, install Docker and make sure `docker` is on PATH, then run `scripts\compose-up.exe` or `scripts/compose-up.sh` again. If Compose stops on a missing `CUBEJS_DB_*` value, add that variable to the root `.env`. The interface is http://127.0.0.1:8000 after the containers are up.
+
+If the direct server starts but the browser has no page, run `npm run build` in `explorer/` so `semantica/static` exists, then start uvicorn again. If API calls return 503, set `SEMANTICA_ALLOW_ANONYMOUS=true` for this local process, or set `SEMANTICA_API_KEY` and send it with requests.
 
 ---
 
