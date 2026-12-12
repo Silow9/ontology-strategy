@@ -2,7 +2,7 @@
 
 # Ontology strategy
 
-Documents go into a library. Ontology strategy builds a knowledge graph from them, then takes a question in natural language. The question becomes facts and rules, forward chaining runs them, and the loaded ontology, the current graph, and the live data on each node constrain the answer. The decision you pick continues the same session.
+Ontology strategy starts from a library of documents and keeps the thread through to the decision you make. The documents become a knowledge graph. A question in ordinary language is turned into facts and rules, then answered inside three bounds: the ontology you loaded, the graph as it stands, and the live data on each node. The choice you make stays in the session, so the next round begins there. The graph, the reasoning, the ontology, the lineage, and the model endpoints share one interface, in English and in Chinese.
 
 **Libraries · Graph · Reasoning · Ontology · Decisions · Provenance**
 
