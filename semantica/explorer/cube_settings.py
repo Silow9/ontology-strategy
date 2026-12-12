@@ -12,7 +12,7 @@ from typing import Any, Optional
 from .cube_client import CubeClient, CubeError
 from .model_settings import validate_base_url
 
-_ENV_KEYS = {"base_url": "SEMANTICA_CUBE_URL", "api_secret": "SEMANTICA_CUBE_API_SECRET"}
+_ENV_KEYS = {"base_url": "SEMANTICA_CUBE_URL", "token": "SEMANTICA_CUBE_TOKEN"}
 
 
 def resolve_cube_settings_path() -> Path:
@@ -39,24 +39,24 @@ class CubeSettingsStore:
 
     def client(self) -> CubeClient:
         settings = self.resolved()
-        return CubeClient(settings["base_url"], settings["api_secret"])
+        return CubeClient(settings["base_url"], settings["token"])
 
     def public_view(self) -> dict[str, Any]:
         settings = self.resolved()
         return {
             "base_url": settings["base_url"],
-            "has_api_secret": bool(settings["api_secret"]),
-            "configured": CubeClient(settings["base_url"], settings["api_secret"]).configured,
+            "has_token": bool(settings["token"]),
+            "configured": CubeClient(settings["base_url"], settings["token"]).configured,
             "source": "saved" if self._read() else ("env" if _env_defaults() else "none"),
         }
 
-    def update(self, base_url: str, api_secret: Optional[str]) -> None:
+    def update(self, base_url: str, token: Optional[str]) -> None:
         cleaned_url = validate_base_url(base_url) if base_url.strip() else ""
         with self._lock:
             current = self._read()
             self._write({
                 "base_url": cleaned_url,
-                "api_secret": current.get("api_secret", "") if api_secret is None else api_secret.strip(),
+                "token": current.get("token", "") if token is None else token.strip(),
             })
 
     def clear(self) -> None:
@@ -77,7 +77,7 @@ class CubeSettingsStore:
 
 async def probe_cube(client: CubeClient) -> dict[str, Any]:
     if not client.configured:
-        return {"ok": False, "detail": "Cube URL and API secret are required."}
+        return {"ok": False, "detail": "Cube URL is required."}
     started = time.perf_counter()
     try:
         meta = await client.meta()

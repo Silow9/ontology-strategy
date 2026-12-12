@@ -115,9 +115,9 @@ Notes:
 
 ### Optional: connect an external Cube
 
-The Explorer has a built-in Cube client but does not ship a Cube service. When nodes need to bind to Cube views, open the Models page, fill in the address and `CUBEJS_API_SECRET` of an existing Cube service in the **Cube (optional)** card, click Test connection, then Save. If the Explorer runs in Docker and Cube runs on the host, use `http://host.docker.internal:4000`.
+The Explorer has a built-in Cube client but does not ship a Cube service. When nodes need to bind to Cube views, open the Models page, fill in the URL of an existing Cube in the **Cube (optional)** card, click Test connection, then Save. The token can be left empty; when set, requests send it as the `Authorization` header. If the Explorer runs in Docker and Cube runs on the host, use `http://host.docker.internal:4000`.
 
-`SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET` can supply defaults; values saved on the page take precedence. Without Cube, SQL data bindings and everything else work as usual. The `cube/` directory holds a sample Cube model you can reuse when running your own Cube.
+`SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_TOKEN` can supply defaults; values saved on the page take precedence. Without Cube, SQL data bindings and everything else work as usual. The `cube/` directory holds a sample Cube model you can reuse when running your own Cube.
 
 ### Where data is stored
 

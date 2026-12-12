@@ -246,22 +246,22 @@ function ModelCard({
 
 type CubeView = {
   base_url: string;
-  has_api_secret: boolean;
+  has_token: boolean;
   configured: boolean;
   source: EndpointView["source"];
 };
 
 function CubeCard({ view, onSaved }: { view: CubeView; onSaved: (next: CubeView) => void }) {
   const { t } = useI18n();
-  const [draft, setDraft] = useState({ base_url: view.base_url, api_secret: "" });
+  const [draft, setDraft] = useState({ base_url: view.base_url, token: "" });
   const [busy, setBusy] = useState<ActionId | null>(null);
   const [result, setResult] = useState<ProbeResult | null>(null);
 
   useEffect(() => {
-    setDraft({ base_url: view.base_url, api_secret: "" });
+    setDraft({ base_url: view.base_url, token: "" });
   }, [view.base_url]);
 
-  const body = () => JSON.stringify({ base_url: draft.base_url, api_secret: draft.api_secret ? draft.api_secret : null });
+  const body = () => JSON.stringify({ base_url: draft.base_url, token: draft.token ? draft.token : null });
 
   const requests: Record<ActionId, () => Promise<void>> = {
     save: async () => {
@@ -301,12 +301,12 @@ function CubeCard({ view, onSaved }: { view: CubeView; onSaved: (next: CubeView)
     { id: "save", labelKey: "models.save", icon: Save, className: "ws-btn ws-btn--primary" },
   ];
 
-  const fields: { key: "base_url" | "api_secret"; labelKey: MessageKey; placeholder: string; type: string }[] = [
+  const fields: { key: "base_url" | "token"; labelKey: MessageKey; placeholder: string; type: string }[] = [
     { key: "base_url", labelKey: "models.baseUrl", placeholder: "http://host.docker.internal:4000", type: "text" },
     {
-      key: "api_secret",
-      labelKey: "models.cubeSecret",
-      placeholder: view.has_api_secret ? t("models.cubeSecretKept") : t("models.cubeSecretPlaceholder"),
+      key: "token",
+      labelKey: "models.cubeToken",
+      placeholder: view.has_token ? t("models.cubeTokenKept") : t("models.cubeTokenPlaceholder"),
       type: "password",
     },
   ];

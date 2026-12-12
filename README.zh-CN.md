@@ -116,9 +116,9 @@ SEMANTICA_ALLOW_ANONYMOUS=true python -m uvicorn semantica.explorer.app:app --ho
 
 ### 可选：连接外部 Cube
 
-Explorer 内置 Cube 客户端，但不附带 Cube 服务。节点要绑定 Cube 视图时，在“模型”页的 **Cube（可选）** 卡片中填写已有 Cube 服务的地址和 `CUBEJS_API_SECRET`，点“测试连接”确认后保存即可。Explorer 跑在 Docker 里、Cube 跑在本机时，地址写 `http://host.docker.internal:4000`。
+Explorer 内置 Cube 客户端，但不附带 Cube 服务。节点要绑定 Cube 视图时，在“模型”页的 **Cube（可选）** 卡片中填写已有 Cube 的地址，点“测试连接”确认后保存即可。Token 可以留空；填写后会原样放进 `Authorization`。Explorer 跑在 Docker 里、Cube 跑在本机时，地址写 `http://host.docker.internal:4000`。
 
-也可以用环境变量 `SEMANTICA_CUBE_URL` 和 `SEMANTICA_CUBE_API_SECRET` 提供默认值，页面上保存的配置优先。不连接 Cube 时，SQL 数据绑定和其他功能都照常可用。仓库里的 `cube/` 目录是一份示例 Cube 模型，可供自建 Cube 时参考。
+也可以用环境变量 `SEMANTICA_CUBE_URL` 和 `SEMANTICA_CUBE_TOKEN` 提供默认值，页面上保存的配置优先。不连接 Cube 时，SQL 数据绑定和其他功能都照常可用。仓库里的 `cube/` 目录是一份示例 Cube 模型，可供自建 Cube 时参考。
 
 ### 数据存放位置
 

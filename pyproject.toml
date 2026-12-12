@@ -298,6 +298,8 @@ explorer = [
   "oracledb>=2.0.0",
   "semantica[parse-pdf]",
   "semantica[llm-openai]",
+  "semantica[ingest-git]",
+  "beautifulsoup4>=4.15.0",
 ]
 explorer-lite = [
   # 1.66.1 is the first streamlit that accepts Pillow 13 (earlier releases cap

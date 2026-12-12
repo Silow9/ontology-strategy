@@ -22,7 +22,7 @@ scripts/compose-up.sh
 
 Both run `docker compose up -d --build` from the repository root, then remove the previous Explorer image. Open http://127.0.0.1:8000. The Windows window waits for Enter. Pass `--no-pause` to skip that wait. Extra arguments are forwarded to `docker compose up`.
 
-Cube is optional and not bundled. To bind nodes to Cube views, connect an existing Cube service in the **Cube (optional)** card on the Models page, or set `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET`. On a machine that does not already have the local Python dependency image, set `REUSE_DEPS_IMAGE` to a Python 3.13 slim image for that first build.
+Cube is optional and not bundled. To bind nodes to Cube views, enter an existing Cube URL in the **Cube (optional)** card on the Models page. The token can be left empty. `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_TOKEN` can supply the same values. On a machine that does not already have the local Python dependency image, set `REUSE_DEPS_IMAGE` to a Python 3.13 slim image for that first build.
 
 ### Direct start
 
@@ -46,7 +46,7 @@ On macOS or Linux:
 SEMANTICA_ALLOW_ANONYMOUS=true python -m uvicorn semantica.explorer.app:app --host 127.0.0.1 --port 8000
 ```
 
-The build writes the page to `semantica/static`. The server is http://127.0.0.1:8000. Graphs and document libraries are stored under `~/.semantica/explorer/`. An external Cube can be connected on the Models page, or through `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET`.
+The build writes the page to `semantica/static`. The server is http://127.0.0.1:8000. Graphs and document libraries are stored under `~/.semantica/explorer/`. An external Cube can be connected on the Models page with its URL and token, or through `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_TOKEN`.
 
 ---
 

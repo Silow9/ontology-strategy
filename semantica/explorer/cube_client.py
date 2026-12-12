@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import hashlib
-import hmac
 import json
 import os
 import re
@@ -20,7 +17,6 @@ DEFAULT_ROW_LIMIT = 100
 MAX_ROW_LIMIT = 500
 MAX_VIEWS = 20
 REQUEST_TIMEOUT = 30.0
-TOKEN_TTL_SECONDS = 300
 _CONTINUE_WAIT = "Continue wait"
 _POLL_INTERVAL = 0.5
 _VIEW_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -46,20 +42,6 @@ class CubeError(Exception):
         self.status_code = status_code
         self.code = code
         self.message = message
-
-
-def _b64url(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
-
-
-def sign_token(secret: str, now: Optional[int] = None) -> str:
-    """HS256 JWT accepted by Cube when signed with ``CUBEJS_API_SECRET``."""
-    issued = int(time.time()) if now is None else now
-    header = _b64url(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
-    payload = _b64url(json.dumps({"iat": issued, "exp": issued + TOKEN_TTL_SECONDS}, separators=(",", ":")).encode())
-    signing_input = f"{header}.{payload}".encode("ascii")
-    signature = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
-    return f"{header}.{payload}.{_b64url(signature)}"
 
 
 def _view_header(view: Any, index: int, seen: set[str]) -> tuple[str, str]:
@@ -219,13 +201,13 @@ class CubeClient:
     def __init__(
         self,
         base_url: str,
-        api_secret: str,
+        token: str,
         *,
         timeout: float = REQUEST_TIMEOUT,
         transport: Optional[httpx.AsyncBaseTransport] = None,
     ) -> None:
         self.base_url = base_url.strip().rstrip("/")
-        self.api_secret = api_secret
+        self.token = token.strip()
         self.timeout = timeout
         self._transport = transport
 
@@ -233,26 +215,27 @@ class CubeClient:
     def from_env(cls) -> "CubeClient":
         return cls(
             os.environ.get("SEMANTICA_CUBE_URL", ""),
-            os.environ.get("SEMANTICA_CUBE_API_SECRET", ""),
+            os.environ.get("SEMANTICA_CUBE_TOKEN", ""),
         )
 
     @property
     def configured(self) -> bool:
         parsed = urlparse(self.base_url)
-        return parsed.scheme in ("http", "https") and bool(parsed.netloc) and bool(self.api_secret)
+        return parsed.scheme in ("http", "https") and bool(parsed.netloc)
 
     def _client(self) -> httpx.AsyncClient:
+        headers = {"Authorization": self.token} if self.token else {}
         return httpx.AsyncClient(
             base_url=f"{self.base_url}/cubejs-api/v1",
             timeout=self.timeout,
             transport=self._transport,
             trust_env=False,
-            headers={"Authorization": sign_token(self.api_secret)},
+            headers=headers,
         )
 
     def _require_configured(self) -> None:
         if not self.configured:
-            raise CubeError(503, "cube_not_configured", "Cube is not configured. Connect it on the Models page, or set SEMANTICA_CUBE_URL and SEMANTICA_CUBE_API_SECRET.")
+            raise CubeError(503, "cube_not_configured", "Cube is not configured. Set its URL on the Models page, or set SEMANTICA_CUBE_URL.")
 
     async def meta(self) -> dict[str, Any]:
         self._require_configured()

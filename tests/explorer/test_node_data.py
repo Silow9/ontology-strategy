@@ -1,8 +1,5 @@
 """Node data views: the ``data_binding`` property answered through Cube."""
 
-import base64
-import hashlib
-import hmac
 import json
 
 import pytest
@@ -18,7 +15,6 @@ from semantica.explorer.cube_client import (  # noqa: E402
     BINDING_PROPERTY,
     MAX_ROW_LIMIT,
     CubeClient,
-    sign_token,
     validate_binding,
 )
 
@@ -52,15 +48,6 @@ def _client(cube=None) -> TestClient:
     if cube is not None:
         client.app.state.cube_client = cube
     return client
-
-
-def test_token_is_hs256_signed_with_the_cube_secret():
-    token = sign_token(SECRET, now=1_000)
-    header, payload, signature = token.split(".")
-    expected = hmac.new(SECRET.encode(), f"{header}.{payload}".encode(), hashlib.sha256).digest()
-    assert base64.urlsafe_b64decode(signature + "==") == expected
-    claims = json.loads(base64.urlsafe_b64decode(payload + "=="))
-    assert claims == {"iat": 1_000, "exp": 1_000 + cube_module.TOKEN_TTL_SECONDS}
 
 
 @pytest.mark.parametrize(
@@ -157,7 +144,7 @@ def test_query_waits_for_cube_and_returns_columns_and_rows(monkeypatch):
     sent = json.loads(seen[-1].content)["query"]
     assert sent["filters"] == VIEW_QUERY["filters"]
     assert sent["limit"] == MAX_ROW_LIMIT
-    assert seen[-1].headers["Authorization"].count(".") == 2
+    assert seen[-1].headers["Authorization"] == SECRET
 
 
 def test_query_errors_map_to_stable_codes():

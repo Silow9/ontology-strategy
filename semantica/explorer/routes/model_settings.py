@@ -85,7 +85,7 @@ async def test_model_settings(
 
 class CubeEndpoint(BaseModel):
     base_url: str = ""
-    api_secret: Optional[str] = None
+    token: Optional[str] = None
 
 
 def get_cube_settings(request: Request) -> CubeSettingsStore:
@@ -103,7 +103,7 @@ async def read_cube_settings(store: CubeSettingsStore = Depends(get_cube_setting
 @router.put("/api/settings/cube")
 async def save_cube_settings(body: CubeEndpoint, store: CubeSettingsStore = Depends(get_cube_settings)):
     try:
-        store.update(body.base_url, body.api_secret)
+        store.update(body.base_url, body.token)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return store.public_view()
@@ -120,6 +120,6 @@ async def test_cube_settings(body: CubeEndpoint, store: CubeSettingsStore = Depe
     saved = store.resolved()
     client = CubeClient(
         body.base_url or saved["base_url"],
-        saved["api_secret"] if body.api_secret is None else body.api_secret,
+        saved["token"] if body.token is None else body.token,
     )
     return await probe_cube(client)

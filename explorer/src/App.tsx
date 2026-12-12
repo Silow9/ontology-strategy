@@ -506,7 +506,7 @@ const shellStyles = `
   }
 
   .app-rail {
-    width: 124px;
+    width: 160px;
     min-height: 0;
     padding: 20px 12px;
     display: flex;
