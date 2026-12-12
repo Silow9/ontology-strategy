@@ -161,8 +161,8 @@ def create_app(
             graph_library.close()
 
     app = FastAPI(
-        title="GianStrategy Knowledge Explorer",
-        description="Interactive dashboard API for exploring GianStrategy knowledge graphs.",
+        title="OntologyStrategy Knowledge Explorer",
+        description="Interactive dashboard API for exploring OntologyStrategy knowledge graphs.",
         version=__version__,
         lifespan=lifespan,
     )
@@ -255,7 +255,7 @@ def create_app(
         )
         return HTMLResponse(
             '<!doctype html><html lang="en"><head><meta charset="UTF-8">'
-            '<title>GianStrategy Knowledge Explorer</title>'
+            '<title>OntologyStrategy Knowledge Explorer</title>'
             '<style>body{font-family:sans-serif;padding:2rem;max-width:600px;margin:auto}'
             'code{background:#f4f4f4;padding:2px 6px;border-radius:3px}</style></head>'
             "<body><h2>Explorer UI not available</h2>"
@@ -277,7 +277,7 @@ def create_app(
     @app.get("/api/info")
     async def info():
         return {
-            "name": "GianStrategy Knowledge Explorer",
+            "name": "OntologyStrategy Knowledge Explorer",
             "version": __version__,
             "status": "active",
             "capabilities": explorer_capabilities(agent_memory),
