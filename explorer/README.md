@@ -1,6 +1,6 @@
 # Semantica Knowledge Explorer
 
-GianStrategy rebuilds how you use [Semantica](https://github.com/semantica-agi/semantica). You start from document libraries and connected sources, build the graph, then ask in natural language. The question is turned into facts and rules, forward chaining runs them, and the loaded ontology, current graph facts, and live data on nodes constrain the verdict. The decision you pick continues the same session. Graph browsing, provenance, and ontology editing sit inside that loop. English and Chinese share the shell. Built on React 19 + Sigma.js.
+GianStrategy rebuilds how you use [Semantica](https://github.com/Silow9/ontology-strategy). You start from document libraries and connected sources, build the graph, then ask in natural language. The question is turned into facts and rules, forward chaining runs them, and the loaded ontology, current graph facts, and live data on nodes constrain the verdict. The decision you pick continues the same session. Graph browsing, provenance, and ontology editing sit inside that loop. English and Chinese share the shell. Built on React 19 + Sigma.js.
 
 ---
 
@@ -76,8 +76,8 @@ This mode runs the React dev server with hot module replacement, so frontend cha
 #### Step 1 — Clone the repo
 
 ```bash
-git clone https://github.com/semantica-agi/semantica.git
-cd semantica
+git clone https://github.com/Silow9/ontology-strategy.git
+cd ontology-strategy
 ```
 
 #### Step 2 — Install the Python package
@@ -286,4 +286,4 @@ Vite automatically tries the next available port and prints the actual URL in th
 
 ## Contributing
 
-See the root [CONTRIBUTING.md](../CONTRIBUTING.md) and open issues on the main [Semantica repository](https://github.com/semantica-agi/semantica).
+See the root [CONTRIBUTING.md](../CONTRIBUTING.md) and open issues on the main [Semantica repository](https://github.com/Silow9/ontology-strategy).

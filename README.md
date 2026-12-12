@@ -26,7 +26,7 @@
 
 #### Built for High-Stakes, Regulated Domains
 
-[![GitHub Stars](https://img.shields.io/github/stars/semantica-agi/semantica?style=flat-square&color=FFD700&logo=github&logoColor=white&label=Stars)](https://github.com/semantica-agi/semantica) [![GitHub Forks](https://img.shields.io/github/forks/semantica-agi/semantica?style=flat-square&color=6E40C9&logo=github&logoColor=white&label=Forks)](https://github.com/semantica-agi/semantica/network/members) [![Contributors](https://img.shields.io/github/contributors/semantica-agi/semantica?style=flat-square&color=2EA043&logo=github&logoColor=white)](https://github.com/semantica-agi/semantica/graphs/contributors) [![PyPI](https://img.shields.io/pypi/v/semantica.svg?style=flat-square&color=0066CC&logo=pypi&logoColor=white)](https://pypi.org/project/semantica/) [![Total Downloads](https://static.pepy.tech/badge/semantica?style=flat-square)](https://pepy.tech/project/semantica) [![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT) [![CI](https://img.shields.io/github/actions/workflow/status/semantica-agi/semantica/ci.yml?style=flat-square&label=CI)](https://github.com/semantica-agi/semantica/actions) [![Install Matrix](https://img.shields.io/github/actions/workflow/status/semantica-agi/semantica/install-matrix.yml?style=flat-square&label=pip%20install)](https://github.com/semantica-agi/semantica/actions/workflows/install-matrix.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/semantica-agi/semantica/badge?style=flat-square)](https://scorecard.dev/viewer/?uri=github.com/semantica-agi/semantica) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/semantica-agi/semantica)
+[![GitHub Stars](https://img.shields.io/github/stars/Silow9/ontology-strategy?style=flat-square&color=FFD700&logo=github&logoColor=white&label=Stars)](https://github.com/Silow9/ontology-strategy) [![GitHub Forks](https://img.shields.io/github/forks/Silow9/ontology-strategy?style=flat-square&color=6E40C9&logo=github&logoColor=white&label=Forks)](https://github.com/Silow9/ontology-strategy/network/members) [![Contributors](https://img.shields.io/github/contributors/Silow9/ontology-strategy?style=flat-square&color=2EA043&logo=github&logoColor=white)](https://github.com/Silow9/ontology-strategy/graphs/contributors) [![PyPI](https://img.shields.io/pypi/v/semantica.svg?style=flat-square&color=0066CC&logo=pypi&logoColor=white)](https://pypi.org/project/semantica/) [![Total Downloads](https://static.pepy.tech/badge/semantica?style=flat-square)](https://pepy.tech/project/semantica) [![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT) [![CI](https://img.shields.io/github/actions/workflow/status/Silow9/ontology-strategy/ci.yml?style=flat-square&label=CI)](https://github.com/Silow9/ontology-strategy/actions) [![Install Matrix](https://img.shields.io/github/actions/workflow/status/Silow9/ontology-strategy/install-matrix.yml?style=flat-square&label=pip%20install)](https://github.com/Silow9/ontology-strategy/actions/workflows/install-matrix.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Silow9/ontology-strategy/badge?style=flat-square)](https://scorecard.dev/viewer/?uri=github.com/Silow9/ontology-strategy) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Silow9/ontology-strategy)
 
 [![Website](https://img.shields.io/badge/Website-getsemantica.ai-000000?style=for-the-badge\&logo=googlechrome\&logoColor=white)](https://getsemantica.ai/)
 [![Docs](https://img.shields.io/badge/Docs-docs.getsemantica.ai-0099FF?style=for-the-badge\&logo=readthedocs\&logoColor=white)](https://docs.getsemantica.ai/)
@@ -168,7 +168,7 @@ semantica doctor
 
 If Semantica solves a real problem for you, a star helps others find it.
 
-**[⭐ Star on GitHub](https://github.com/semantica-agi/semantica)** &nbsp;·&nbsp; **[Join Discord](https://discord.gg/sV34vps5hH)**
+**[⭐ Star on GitHub](https://github.com/Silow9/ontology-strategy)** &nbsp;·&nbsp; **[Join Discord](https://discord.gg/sV34vps5hH)**
 
 </div>
 
@@ -1043,7 +1043,7 @@ team = Team(agents=[researcher, analyst], mode="coordinate")
 # Researcher's findings are instantly available to the Analyst - no copy, no sync
 ```
 
-→ [runnable notebooks in the cookbook](https://github.com/semantica-agi/semantica/tree/main/cookbook), each self-contained and runnable in under 5 minutes
+→ [runnable notebooks in the cookbook](https://github.com/Silow9/ontology-strategy/tree/main/cookbook), each self-contained and runnable in under 5 minutes
 
 </details>
 
@@ -1577,8 +1577,8 @@ For production deployments, use Docker or Kubernetes rather than a local `pip in
 
 ```bash
 # From source
-git clone https://github.com/semantica-agi/semantica.git
-cd semantica && pip install -e . --group dev && pytest tests/
+git clone https://github.com/Silow9/ontology-strategy.git
+cd ontology-strategy && pip install -e . --group dev && pytest tests/
 ```
 
 ### CI & Deployment
@@ -1586,7 +1586,7 @@ cd semantica && pip install -e . --group dev && pytest tests/
 Wiring `semantica` into your own CI is a two-minute job. On GitHub Actions, use the reusable composite action:
 
 ```yaml
-- uses: semantica-agi/semantica/.github/actions/setup-semantica@main
+- uses: Silow9/ontology-strategy/.github/actions/setup-semantica@main
   with:
     python-version: '3.11'
 ```
@@ -1610,21 +1610,21 @@ On-premises deployment · Private cloud · Custom domain implementations · SLA-
 | | |
 | --- | --- |
 | **Discord** | [discord.gg/sV34vps5hH](https://discord.gg/sV34vps5hH): real-time help, showcases, and announcements |
-| **GitHub Discussions** | [Q&A and feature requests](https://github.com/semantica-agi/semantica/discussions) |
-| **GitHub Issues** | [Bug reports](https://github.com/semantica-agi/semantica/issues) |
+| **GitHub Discussions** | [Q&A and feature requests](https://github.com/Silow9/ontology-strategy/discussions) |
+| **GitHub Issues** | [Bug reports](https://github.com/Silow9/ontology-strategy/issues) |
 | **Documentation** | [docs.getsemantica.ai](https://docs.getsemantica.ai/) |
-| **Cookbook** | [Runnable Jupyter notebooks](https://github.com/semantica-agi/semantica/tree/main/cookbook) |
+| **Cookbook** | [Runnable Jupyter notebooks](https://github.com/Silow9/ontology-strategy/tree/main/cookbook) |
 | **Changelog** | [CHANGELOG.md](CHANGELOG.md) · [Release Notes](RELEASE_NOTES.md) |
 
 ---
 
 ## Star History
 
-<a href="https://star-history.dera.page/#semantica-agi/semantica&amp;type=date&amp;legend=top-left">
+<a href="https://star-history.dera.page/#Silow9/ontology-strategy&amp;type=date&amp;legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=semantica-agi/semantica&amp;type=date&amp;theme=dark&amp;legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=semantica-agi/semantica&amp;type=date&amp;legend=top-left" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=semantica-agi/semantica&amp;type=date&amp;legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=Silow9/ontology-strategy&amp;type=date&amp;theme=dark&amp;legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=Silow9/ontology-strategy&amp;type=date&amp;legend=top-left" />
+   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=Silow9/ontology-strategy&amp;type=date&amp;legend=top-left" />
  </picture>
 </a>
 
@@ -1634,7 +1634,7 @@ On-premises deployment · Private cloud · Custom domain implementations · SLA-
 
 <div align="center">
 
-[![Contributors](https://contrib.rocks/image?repo=semantica-agi/semantica&max=500)](https://github.com/semantica-agi/semantica/graphs/contributors)
+[![Contributors](https://contrib.rocks/image?repo=Silow9/ontology-strategy&max=500)](https://github.com/Silow9/ontology-strategy/graphs/contributors)
 
 </div>
 
@@ -1662,7 +1662,7 @@ If you use Semantica in your research or production systems, please cite it as:
   title  = {Semantica: Graph-Native Infrastructure for Context and Accountable AI Systems},
   author = {Mohammad Kaif},
   year   = {2026},
-  url    = {https://github.com/semantica-agi/semantica}
+  url    = {https://github.com/Silow9/ontology-strategy}
 }
 ```
 
@@ -1674,7 +1674,7 @@ All citation formats (APA, MLA, Chicago, IEEE) live on the [Citation](https://do
 
 MIT License · Built by [Semantica](https://github.com/semantica-agi)
 
-[GitHub](https://github.com/semantica-agi/semantica) &nbsp;·&nbsp;
+[GitHub](https://github.com/Silow9/ontology-strategy) &nbsp;·&nbsp;
 [Discord](https://discord.gg/sV34vps5hH) &nbsp;·&nbsp;
 [Twitter/X](https://x.com/BuildSemantica) &nbsp;·&nbsp;
 [Website](https://getsemantica.ai/) &nbsp;·&nbsp;
@@ -1683,7 +1683,7 @@ MIT License · Built by [Semantica](https://github.com/semantica-agi)
 
 If this project helps you build better AI, a star means a lot.
 
-**[⭐ Star on GitHub →](https://github.com/semantica-agi/semantica)**
+**[⭐ Star on GitHub →](https://github.com/Silow9/ontology-strategy)**
 
 [English](https://readme-i18n.com/semantica-agi/semantica?lang=en) · [Deutsch](https://readme-i18n.com/semantica-agi/semantica?lang=de) · [Français](https://readme-i18n.com/semantica-agi/semantica?lang=fr) · [Español](https://readme-i18n.com/semantica-agi/semantica?lang=es) · [Italiano](https://readme-i18n.com/semantica-agi/semantica?lang=it) · [Português](https://readme-i18n.com/semantica-agi/semantica?lang=pt) · [العربية](https://readme-i18n.com/semantica-agi/semantica?lang=ar) · [اردو](https://readme-i18n.com/semantica-agi/semantica?lang=ur) · [हिन्दी](https://readme-i18n.com/semantica-agi/semantica?lang=hi) · [中文](https://readme-i18n.com/semantica-agi/semantica?lang=zh) · [日本語](https://readme-i18n.com/semantica-agi/semantica?lang=ja) · [한국어](https://readme-i18n.com/semantica-agi/semantica?lang=ko)
 
