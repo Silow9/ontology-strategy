@@ -99,6 +99,7 @@ sample_data/
 *.index.meta.json
 
 # Temporary files
+/_meta/
 *.tmp
 *.bak
 *.backup

@@ -1510,7 +1510,7 @@ fastuuid==0.14.0 \
     --hash=sha256:f54d5b36c56a2d5e1a31e73b950b28a0d83eb0c37b91d10408875a5a29494bad \
     --hash=sha256:f74631b8322d2780ebcf2d2d75d58045c3e9378625ec51865fe0b5620800c39d
     # via litellm
-filelock==4.2.4 \
+filelock==4.5.1 \
     --hash=sha256:301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e \
     --hash=sha256:c6d8663535e1650ee430507b4ffbac7b464dd64b7647ea0112a9f406499d163d
     # via
@@ -1781,7 +1781,7 @@ gitpython==3.2.1 \
     --hash=sha256:0f1229ec5c057bdabdeeda8bda4f17bda679ab33dbccc00f24e6a480553c8613 \
     --hash=sha256:d66b0832aa8755c1a84892937282df0befb16c97e5a64aeebd68be9c5e323f53
     # via semantica (pyproject.toml)
-google-adk==2.7.0 \
+google-adk==2.14.0 \
     --hash=sha256:283e16dc5ffab7684e17098f7282470339e88a3d16ecfa62b4025680672c906b \
     --hash=sha256:6517c0383d9449484b6398a5b60c6408dbd4de369e957eebc3b9d8d0c90736e9
     # via semantica (pyproject.toml)
@@ -1845,7 +1845,7 @@ google-crc32c==1.8.0 \
     # via
     #   google-cloud-storage
     #   google-resumable-media
-google-genai==2.22.0 \
+google-genai==2.34.0 \
     --hash=sha256:9fa3b5d9ddb635005d8ab2d6206fb2b3d7204b66965bbce7de13ecd1a866ebcd \
     --hash=sha256:c514001c45470cc0a942440ae1b8215445d12bfb6c373aac94637127e1f74ec6
     # via
@@ -2351,7 +2351,7 @@ joblib==1.6.0 \
     #   librosa
     #   pynndescent
     #   scikit-learn
-joserfc==1.7.5 \
+joserfc==1.8.0 \
     --hash=sha256:add2c2c84e8373b084d526a8b53daba5d7a513a118cd2dcd9fc9f979d0922159 \
     --hash=sha256:d5ff536e658e17664f8c1b1ab60dc4aa62aa973fcef1edd33cc44bda45d6f5ea
     # via authlib
@@ -4173,7 +4173,7 @@ openpyxl==3.1.5 \
     # via
     #   semantica (pyproject.toml)
     #   docling-slim
-opentelemetry-api==1.43.0 \
+opentelemetry-api==1.45.2 \
     --hash=sha256:107d0d03857ea8fc7c5fcbbbd83f800c281f0d560553d61c1d675fccfd1761c1 \
     --hash=sha256:20acf45e9b21851926835292e4045d290acade1edd2ff3de86d2f069687ba1fd
     # via
@@ -4182,17 +4182,17 @@ opentelemetry-api==1.43.0 \
     #   opentelemetry-instrumentation
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
-opentelemetry-instrumentation==0.64b0 \
+opentelemetry-instrumentation==0.66b2 \
     --hash=sha256:133ab7ffca796557aec059bf6be3190a34b6dea987f25be3d9409e230cbdad8b \
     --hash=sha256:b47d528dead6271d7743114417eb67fc915bd9258111c48dbf9a4951d2efa88d
     # via semantica (pyproject.toml)
-opentelemetry-sdk==1.43.0 \
+opentelemetry-sdk==1.45.2 \
     --hash=sha256:d1323a547c1ce69d6a069a17a44b7da82bb8b332051ecb074041f87642c86823 \
     --hash=sha256:d8187c81c162df9913e4003dd6485f7390d9a24fc17026ec7387b8b8218b08e9
     # via
     #   semantica (pyproject.toml)
     #   google-adk
-opentelemetry-semantic-conventions==0.64b0 \
+opentelemetry-semantic-conventions==0.66b2 \
     --hash=sha256:72f76fb2d1582d9d033dd1fcd84532e961e6ff3d90d24ba6fabc72975a83864c \
     --hash=sha256:ea77e85e354b8f604ddbe5f3d9135216f982fa4d77e5859ac30f6d8a50505aa6
     # via
@@ -5138,7 +5138,7 @@ pyarrow==25.0.1 \
     --hash=sha256:f3831aaa25c67a99f99dc8b05873cb9d64560390372e2aa197ce9dd4a3f06a44 \
     --hash=sha256:f729cfdbd36fd99d543b67a914d2de044c84ebe45be8b34902b299b608c15c8f
     # via semantica (pyproject.toml)
-pyasn1==0.6.4 \
+pyasn1==0.6.5 \
     --hash=sha256:9c447d8431c947fe4c8febc4ed9e760bc29011a5b01e5c74b67025bd9fb8ce81 \
     --hash=sha256:deda9277cfd454080ec40b207fb6df82206a3a2688735233cdcd8d3d565f088b
     # via pyasn1-modules
@@ -6956,7 +6956,7 @@ torchvision==0.28.0 \
     # via
     #   docling-ibm-models
     #   docling-slim
-tornado==6.6 \
+tornado==6.6.2 \
     --hash=sha256:01abf15429d64f04ccfafc238b191cc2c177108b7a331f4461707ad77198c8c2 \
     --hash=sha256:0215d1df6e4b5e736ddad5adf0af4138cf7437fdd39c77c5e69768e37850a632 \
     --hash=sha256:034a66bae0f55421d007803e2385d2a59707d8829b2f026373d42f08256e9922 \
