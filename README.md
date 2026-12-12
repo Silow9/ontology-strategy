@@ -2,99 +2,137 @@
 
 # Ontology strategy
 
-Ontology strategy starts from a library of documents and keeps the thread through to the decision you make. The documents become a knowledge graph. A question in ordinary language is turned into facts and rules, then answered inside three bounds: the ontology you loaded, the graph as it stands, and the live data on each node. The choice you make stays in the session, so the next round begins there. The graph, the reasoning, the ontology, the lineage, and the model endpoints share one interface, in English and in Chinese.
+From a document library to a decision, in one continuous path.
+
+Turn your documents into a knowledge graph, then ask questions in plain language. Each question is broken down into facts and rules and solved under three constraints: the loaded ontology, the current graph, and live data on the nodes. The decision you accept stays in the session, and the next round of reasoning picks up from there. Graph, reasoning, ontology, lineage, and model settings live in one interface, in English and Chinese.
 
 **Libraries · Graph · Reasoning · Ontology · Decisions · Provenance**
 
-**English · Chinese**
+**English · [中文](README.zh-CN.md)**
 
 [![GitHub Stars](https://img.shields.io/github/stars/Silow9/ontology-strategy?style=flat-square&color=FFD700&logo=github&logoColor=white&label=Stars)](https://github.com/Silow9/ontology-strategy) [![GitHub Forks](https://img.shields.io/github/forks/Silow9/ontology-strategy?style=flat-square&color=6E40C9&logo=github&logoColor=white&label=Forks)](https://github.com/Silow9/ontology-strategy/network/members) [![Contributors](https://img.shields.io/github/contributors/Silow9/ontology-strategy?style=flat-square&color=2EA043&logo=github&logoColor=white)](https://github.com/Silow9/ontology-strategy/graphs/contributors) [![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
 </div>
 
-Ontology strategy continues [Semantica](https://github.com/semantica-agi/semantica) under the MIT License. The original copyright notice and contributor history stay in place. The Python package name is still `semantica`. From [Architecture](#architecture) downward, the text documents the Semantica stack this repository builds on.
+> Ontology strategy builds on [Semantica](https://github.com/semantica-agi/semantica) (MIT License). The original copyright notice and contributor history are kept, and the Python package is still named `semantica`. From [Architecture](#architecture) onward, this README documents the upstream stack.
 
-**[How it is used](#how-ontology-strategy-is-used)** &nbsp;·&nbsp; **[Workspaces](#workspaces)** &nbsp;·&nbsp; **[Quick Start](#quick-start)** &nbsp;·&nbsp; **[Architecture](#architecture)**
+**[How it works](#how-it-works)** &nbsp;·&nbsp; **[What's new](#whats-new)** &nbsp;·&nbsp; **[Workspaces](#workspaces)** &nbsp;·&nbsp; **[Quick Start](#quick-start)** &nbsp;·&nbsp; **[Architecture](#architecture)**
 
 ---
 
-## How Ontology strategy is used
+## How it works
 
 | Step | What happens |
 | --- | --- |
-| **Library** | Documents and connected sources are collected into a library |
-| **Graph** | LLM, ML, or pattern extraction builds the knowledge graph |
-| **Question** | A natural-language question becomes facts and rules |
-| **Reasoning** | Forward chaining runs them. The loaded ontology, current graph facts, and live data on nodes constrain the verdict |
-| **Decision** | The choice you pick is added to the same session and the next round continues from it |
-| **Governance** | Lineage, the ontology hub, and model endpoints stay in the same interface |
+| **1. Collect** | Upload documents or connect data sources, and group them into libraries |
+| **2. Build** | Extract entities and relations with an LLM, ML, or patterns to build the knowledge graph |
+| **3. Ask** | Describe the problem in plain language; it is turned into facts and IF/THEN rules |
+| **4. Reason** | Forward chaining derives a verdict, constrained by the ontology, graph facts, and live node data |
+| **5. Decide** | Accept one of the suggested options; it becomes a new fact in the session, and the next round builds on it |
 
-The interface is in English and Chinese. Model endpoints are OpenAI-compatible LLM, embedding, and rerank services.
+---
+
+## What's new
+
+Compared with upstream Semantica, this repository changes the following:
+
+| Area | What changed |
+| --- | --- |
+| **Reasoning loop** | The focus moves from browsing a graph to reasoning about a question. Each round returns a verdict, the facts behind it, and possible next decisions. An accepted decision is written back to the session, so rounds build on each other |
+| **Interface** | All features share one interface. Home shows the workspaces as a star map. Reasoning unfolds step by step as facts, rules, inferences, and a verdict. The graph canvas lets you switch saved graphs and view node data in place |
+| **Libraries** | Documents are managed in libraries, each with a name and description. txt, Markdown, HTML, CSV, JSON, DOCX, XLSX, and text-layer PDFs are parsed inside the server. Web pages, RSS feeds, APIs, SQL, email, Git repositories, MCP, and Parquet can be imported directly |
+| **Node data** | A node can bind to a SQL database or a Cube view through `data_binding`. PostgreSQL, MySQL, MariaDB, SQL Server, and Oracle are supported. Query results feed into reasoning as live data |
+| **English and Chinese** | All interface text comes from one English–Chinese message table. The language follows the browser and remembers your last choice |
+| **Models** | LLM, embedding, and rerank endpoints are configured separately, all OpenAI-compatible, with base URL, model name, API key, and context length. LLM thinking mode can be off, on, or both. Graph building and reasoning both use these settings |
 
 ---
 
 ## Workspaces
 
-| Workspace | What you can do |
+| Workspace | What it does |
 | --- | --- |
-| **Home** | Live node and edge counts, with shortcuts into the graph and the reasoning playground |
-| **Full graph** | Sigma.js canvas with ForceAtlas2 layout, ego view, path highlighting, node data, and a temporal scrubber. Also AgentMemory when a memory store is attached, and the SKOS vocabulary browser |
-| **Reasoning** | Natural-language playground and a SPARQL editor on the same graph. Runs can be saved in the browser |
-| **Decisions** | Decision chains, causal context, and precedent matches |
-| **Data** | Document ingest and graph build, import and export, diff and merge, entity resolution, and the mutation registry |
+| **Home** | Live node and edge counts, with shortcuts to the graph and reasoning |
+| **Knowledge Explorer** | Sigma.js graph canvas with ForceAtlas2 layout, neighborhood view, path highlighting, node data, and a timeline. Also browses SKOS vocabularies, and AgentMemory when a memory store is attached |
+| **Reasoning** | Natural-language reasoning and SPARQL queries over the same graph. Reasoning history is kept in the browser |
+| **Decisions** | Decision chains, causal links, and similar precedents |
+| **Data** | Document import and graph building, import and export, graph diff and merge, entity resolution, and the change log |
 | **Manage** | W3C PROV-O lineage, a graph overview, and an ontology summary |
-| **Ontology Hub** | Registry, visual editor, versions, alignments, health checks, and SHACL, with a jump back to the graph node |
+| **Ontology Hub** | Ontology registry, visual editor, versions, alignments, health checks, and SHACL validation, with a jump from an entity back to its graph node |
 | **Models** | OpenAI-compatible LLM, embedding, and rerank endpoints |
 
 ---
 
 ## Quick Start
 
-### Docker
+Once running, open http://127.0.0.1:8000.
 
-Docker must be on PATH. On Windows, start Ontology strategy with:
+### Option 1: Docker (recommended)
+
+Requires Docker with the `docker` command available. From the repository root:
 
 ```bat
+:: Windows
 scripts\compose-up.exe
 ```
 
-On macOS or Linux:
-
 ```sh
+# macOS / Linux
 scripts/compose-up.sh
 ```
 
-Both run `docker compose up -d --build` from the repository root, then remove the previous Explorer image. The interface is at http://127.0.0.1:8000. The Windows program waits for Enter before the window closes. Pass `--no-pause` to skip that wait. Extra arguments are forwarded to `docker compose up`.
+The script runs `docker compose up -d --build` and removes the previous Explorer image. On Windows the window waits for Enter before closing; pass `--no-pause` to skip it. Any other arguments are passed through to `docker compose up`.
 
-Cube reads Postgres from the root `.env`. Set `CUBEJS_DB_HOST`, `CUBEJS_DB_NAME`, `CUBEJS_DB_USER`, and `CUBEJS_DB_PASS` before the first start. On a machine that does not already have the local Python dependency image, set `REUSE_DEPS_IMAGE` to a Python 3.13 slim image for that first build.
+Before the first start, fill in the Postgres connection for Cube in the root `.env`:
 
-### Direct start
+```env
+CUBEJS_DB_HOST=
+CUBEJS_DB_NAME=
+CUBEJS_DB_USER=
+CUBEJS_DB_PASS=
+```
 
-From the repository root, with Python 3.11–3.13, install the Explorer extra, build the page once, then start the server:
+If this machine has never built the Python dependency image, set `REUSE_DEPS_IMAGE` to a Python 3.13 slim image before the first build. See the comment in `docker-compose.yml` for the exact value.
+
+### Option 2: Direct start
+
+Requires Python 3.11–3.13 and Node.js. From the repository root, install dependencies and build the frontend:
 
 ```sh
 pip install -e ".[explorer]"
 cd explorer && npm ci && npm run build && cd ..
 ```
 
-On Windows (PowerShell):
+Then start the server:
 
 ```powershell
+# Windows PowerShell
 $env:SEMANTICA_ALLOW_ANONYMOUS = "true"
 python -m uvicorn semantica.explorer.app:app --host 127.0.0.1 --port 8000
 ```
 
-On macOS or Linux:
-
 ```sh
+# macOS / Linux
 SEMANTICA_ALLOW_ANONYMOUS=true python -m uvicorn semantica.explorer.app:app --host 127.0.0.1 --port 8000
 ```
 
-`npm run build` writes the page to `semantica/static`, and that process serves it at http://127.0.0.1:8000. `SEMANTICA_ALLOW_ANONYMOUS=true` is for this local process only. Graphs and document libraries are stored under `~/.semantica/explorer/`. Live Cube queries still need a Cube service; set `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET` when you have one.
+Notes:
+
+- The frontend build goes to `semantica/static` and is served by the same process.
+- `SEMANTICA_ALLOW_ANONYMOUS=true` turns off authentication and is for local use only. Without it, the API returns 503.
+- For live Cube data on nodes, run Cube separately and set `SEMANTICA_CUBE_URL` and `SEMANTICA_CUBE_API_SECRET`.
+
+### Where data is stored
+
+| Started with | Graphs | Libraries |
+| --- | --- | --- |
+| Docker | `/app/data/graphs/` in the `explorer_data` volume | `/app/data/documents/` in the `explorer_data` volume |
+| Direct start | `~/.semantica/explorer/graphs/` | `~/.semantica/explorer/documents/` |
+
+Set `SEMANTICA_DATA_DIR` to change the data root.
 
 <div align="center">
 
-If Ontology strategy is useful, a star helps others find it.
+If Ontology strategy helps you, a star helps others find it.
 
 **[⭐ Star on GitHub](https://github.com/Silow9/ontology-strategy)**
 
@@ -1396,7 +1434,7 @@ Bundles for Claude Code, Cursor, Codex, pi, Windsurf, Cline, Continue, VS Code, 
 
 ## Knowledge Explorer
 
-The browser starts with [Quick Start](#quick-start). Workspaces are listed under [Workspaces](#workspaces). Details are in [explorer/README.md](explorer/README.md).
+See [Quick Start](#quick-start) to run it and [Workspaces](#workspaces) for what each view does. Frontend details are in [explorer/README.md](explorer/README.md).
 
 ---
 
@@ -1490,6 +1528,6 @@ If this project helps you build better AI, a star means a lot.
 
 **[⭐ Star on GitHub →](https://github.com/Silow9/ontology-strategy)**
 
-[English](https://readme-i18n.com/semantica-agi/semantica?lang=en) · [Deutsch](https://readme-i18n.com/semantica-agi/semantica?lang=de) · [Français](https://readme-i18n.com/semantica-agi/semantica?lang=fr) · [Español](https://readme-i18n.com/semantica-agi/semantica?lang=es) · [Italiano](https://readme-i18n.com/semantica-agi/semantica?lang=it) · [Português](https://readme-i18n.com/semantica-agi/semantica?lang=pt) · [العربية](https://readme-i18n.com/semantica-agi/semantica?lang=ar) · [اردو](https://readme-i18n.com/semantica-agi/semantica?lang=ur) · [हिन्दी](https://readme-i18n.com/semantica-agi/semantica?lang=hi) · [中文](https://readme-i18n.com/semantica-agi/semantica?lang=zh) · [日本語](https://readme-i18n.com/semantica-agi/semantica?lang=ja) · [한국어](https://readme-i18n.com/semantica-agi/semantica?lang=ko)
+[English](README.md) · [中文](README.zh-CN.md) · [Deutsch](https://readme-i18n.com/semantica-agi/semantica?lang=de) · [Français](https://readme-i18n.com/semantica-agi/semantica?lang=fr) · [Español](https://readme-i18n.com/semantica-agi/semantica?lang=es) · [Italiano](https://readme-i18n.com/semantica-agi/semantica?lang=it) · [Português](https://readme-i18n.com/semantica-agi/semantica?lang=pt) · [العربية](https://readme-i18n.com/semantica-agi/semantica?lang=ar) · [اردو](https://readme-i18n.com/semantica-agi/semantica?lang=ur) · [हिन्दी](https://readme-i18n.com/semantica-agi/semantica?lang=hi) · [日本語](https://readme-i18n.com/semantica-agi/semantica?lang=ja) · [한국어](https://readme-i18n.com/semantica-agi/semantica?lang=ko)
 
 </div>
