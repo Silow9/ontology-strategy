@@ -245,7 +245,7 @@ Regenerate it after changing `pyproject.toml` dependencies:
 
 ```bash
 pip install uv==0.12.1
-uv pip compile pyproject.toml --python-version 3.11 --python-platform linux --extra all --group dev --generate-hashes -o requirements-ci.txt
+uv pip compile pyproject.toml --python-version 3.11.5 --python-platform linux --extra all --group dev --generate-hashes -o requirements-ci.txt
 ```
 
 The `all` extra is the repo's cross-platform dependency set (GPU extras like

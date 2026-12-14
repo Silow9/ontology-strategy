@@ -133,7 +133,7 @@ jobs:
           # providers such as Pinecone during test collection.
           #
           # .github/requirements/explorer-extra-py311.txt is
-          # `uv pip compile pyproject.toml --extra explorer --python-version 3.11 --constraint requirements-ci.txt --generate-hashes`
+          # `uv pip compile pyproject.toml --extra explorer --python-version 3.11.5 --constraint requirements-ci.txt --generate-hashes`
           # - regenerate it the same way if pyproject.toml's base/explorer
           # deps change. Resolved specifically for this job's python 3.11
           # (see the Dockerfile's explorer-extra-py313.txt for why this
@@ -236,7 +236,7 @@ jobs:
           # that --generate-hashes emits.
           # --group dev: the contributor tooling (pytest, black, ...) lives in
           # the PEP 735 `dev` dependency group, not in the `all` extra.
-          uv pip compile pyproject.toml --python-version 3.11 --extra all \
+          uv pip compile pyproject.toml --python-version 3.11.5 --extra all \
             --group dev --constraint requirements-ci.txt \
             -o /tmp/requirements-ci-check.txt
           diff \
@@ -254,7 +254,7 @@ jobs:
           # The flags must match the header of the committed file exactly,
           # --python-platform linux included, or the two resolutions can
           # legitimately differ and this gate turns into noise.
-          uv pip compile pyproject.toml --python-version 3.11 --python-platform linux \
+          uv pip compile pyproject.toml --python-version 3.11.5 --python-platform linux \
             --extra open-ontologies --constraint requirements-ci.txt \
             -o /tmp/open-ontologies-extra-check.txt
           diff \
