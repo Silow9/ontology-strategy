@@ -9,6 +9,7 @@ export type GenerationSize = 'compact' | 'standard' | 'detailed' | 'full';
 interface GenerationRequest {
   mode: GenerationMode;
   size: GenerationSize;
+  locale: 'en' | 'zh';
   topic?: string;
   graph_id?: string;
 }
@@ -37,7 +38,7 @@ export interface VocabularyDraft {
 export interface VocabularyJob {
   job_id: string;
   status: 'running' | 'complete' | 'failed' | 'paused';
-  stage: 'select' | 'classify' | 'define' | 'add' | 'assemble' | 'complete';
+  stage: 'select' | 'translate' | 'classify' | 'define' | 'add' | 'assemble' | 'complete';
   percent: number;
   candidate_count: number;
   generated_count: number;

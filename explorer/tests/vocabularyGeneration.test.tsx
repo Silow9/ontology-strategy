@@ -42,6 +42,14 @@ function completedJob(draft, id = 'job-1') {
   };
 }
 
+async function shown(text: string) {
+  const deadline = Date.now() + 1000;
+  while (!document.body.textContent?.includes(text)) {
+    if (Date.now() > deadline) throw new Error(`missing ${text}`);
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+}
+
 function openGenerator() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
@@ -69,7 +77,7 @@ test('the preview is read-only until confirmed, then selects the newly imported 
     requests.push(String(url));
     if (url === '/api/vocabulary/schemes') return Response.json(schemes);
     if (url === '/api/vocabulary/generate') {
-      assert.deepEqual(JSON.parse(String(init?.body)), { mode: 'text', size: 'standard', topic: '设备' });
+      assert.deepEqual(JSON.parse(String(init?.body)), { mode: 'text', size: 'standard', locale: 'zh', topic: '设备' });
       return Response.json(runningJob());
     }
     if (url === '/api/vocabulary/jobs/job-1') {
@@ -146,7 +154,7 @@ test('graph + text is the default; mode changes discard previews and graph-only 
   generate();
   assert.ok(await view.findByText('AI 补充'));
   assert.ok(view.getByText('图谱候选覆盖率 12.5% · 匹配 1 / 8 个候选术语'));
-  assert.ok(view.getByText('图谱原词'));
+  assert.ok(view.getByText('来自图谱'));
   fireEvent.change(view.getByLabelText('补充要求（可选）'), { target: { value: '聚焦设备' } });
   assert.equal(view.queryByText('导入当前图谱'), null);
   generate();
@@ -155,12 +163,13 @@ test('graph + text is the default; mode changes discard previews and graph-only 
   assert.equal(view.queryByRole('textbox'), null);
   assert.equal(view.queryByText('导入当前图谱'), null);
   generate();
-  await view.findByText('图谱原词');
+  await shown('来自图谱');
+  assert.ok(view.getByText('来自图谱'));
   assert.equal(view.queryByText('AI 补充'), null);
   assert.deepEqual(requests, [
-    { mode: 'hybrid', size: 'standard', graph_id: 'g1', topic: '' },
-    { mode: 'hybrid', size: 'standard', graph_id: 'g1', topic: '聚焦设备' },
-    { mode: 'graph', size: 'standard', graph_id: 'g1' },
+    { mode: 'hybrid', size: 'standard', locale: 'zh', graph_id: 'g1', topic: '' },
+    { mode: 'hybrid', size: 'standard', locale: 'zh', graph_id: 'g1', topic: '聚焦设备' },
+    { mode: 'graph', size: 'standard', locale: 'zh', graph_id: 'g1' },
   ]);
   fireEvent.click(view.getByRole('button', { name: '导入当前图谱' }));
   await view.findByText('已导入「生产」');

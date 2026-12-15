@@ -53,7 +53,7 @@ function ConceptPreview({ concepts, showSources }: { concepts: DraftConcept[]; s
 }
 
 export function VocabularyGenerator({ onImported }: { onImported: (uri: string) => void }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<GenerationMode>('hybrid');
   const [size, setSize] = useState<GenerationSize>('standard');
@@ -97,6 +97,7 @@ export function VocabularyGenerator({ onImported }: { onImported: (uri: string) 
     generation.mutate({
       mode,
       size,
+      locale,
       graph_id: usesGraph ? activeGraph?.id : undefined,
       topic: mode === 'graph' ? undefined : topic.trim(),
     }, { onError: refreshIfChanged, onSuccess: started => setJobId(started.job_id) });
