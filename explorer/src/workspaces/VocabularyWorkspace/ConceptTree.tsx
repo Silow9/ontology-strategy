@@ -4,7 +4,7 @@
  * Styled for the Palantir/Glassmorphism dark theme rather than
  * the default light-mode colours.
  */
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Tree } from 'react-arborist';
 import type { NodeRendererProps } from 'react-arborist';
 import { ChevronRight, ChevronDown, Folder, FileText } from 'lucide-react';
@@ -16,8 +16,17 @@ interface ConceptTreeProps {
 }
 
 export const ConceptTree: React.FC<ConceptTreeProps> = ({ data, onSelectConcept }) => {
+  const container = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
+    if (container.current) observer.observe(container.current);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div style={{
+    <div ref={container} style={{
       height: '100%', width: '100%',
       backgroundColor: 'transparent',
       overflow: 'hidden',
@@ -26,7 +35,8 @@ export const ConceptTree: React.FC<ConceptTreeProps> = ({ data, onSelectConcept 
         data={data}
         idAccessor="uri"
         width="100%"
-        height={600}
+        height={height}
+        padding={8}
         indent={24}
         rowHeight={36}
         childrenAccessor="children"
@@ -46,7 +56,7 @@ export const ConceptTree: React.FC<ConceptTreeProps> = ({ data, onSelectConcept 
                 ...style,
                 display: 'flex',
                 alignItems: 'center',
-                padding: '0 8px',
+                paddingRight: 8,
                 cursor: 'pointer',
                 backgroundColor: node.isSelected
                   ? 'rgba(88,166,255,0.12)'

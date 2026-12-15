@@ -253,6 +253,16 @@ def _chat_attempt(
     raise NaturalReasoningError(str(last_error) if last_error else "LLM request failed")
 
 
+def chat_json(
+    settings: dict[str, Any], prompt: str, *, system: str, max_tokens: int
+) -> dict[str, Any]:
+    """Request structured output with the configured model's compatibility fallbacks."""
+    reply = _chat_attempt(
+        settings, prompt, max_tokens=max_tokens, system=system, timeout=_TIMEOUT, json_object=True
+    )
+    return _extract_json(reply)
+
+
 def summarize_session_title(settings: dict[str, str], text: str) -> str:
     reply = _chat_attempt(
         settings,
@@ -286,15 +296,7 @@ def generate_facts_and_rules(
         node_data_notes,
         max_chars=prompt_char_budget(settings.get("context_length")),
     )
-    reply = _chat_attempt(
-        settings,
-        prompt,
-        max_tokens=_MAX_TOKENS,
-        system=SYSTEM_PROMPT,
-        timeout=_TIMEOUT,
-        json_object=True,
-    )
-    data = _extract_json(reply)
+    data = chat_json(settings, prompt, system=SYSTEM_PROMPT, max_tokens=_MAX_TOKENS)
     return (
         _string_list(data.get("facts")),
         _string_list(data.get("rules")),

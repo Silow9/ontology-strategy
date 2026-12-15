@@ -7,6 +7,7 @@ import os
 import re
 import threading
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -66,6 +67,7 @@ class GraphLibrary:
         self.on_reload = on_reload
         self._catalog_path = self.root / "catalog.json"
         self._lock = threading.RLock()
+        self._activation_lock = threading.Lock()
         self._timer: Optional[threading.Timer] = None
         self._active_id: Optional[str] = None
         self._graphs: list[dict[str, Any]] = []
@@ -163,8 +165,19 @@ class GraphLibrary:
             self._graph_path(graph_id).unlink(missing_ok=True)
             self._write_catalog()
 
+    @contextmanager
+    def pin_active(self, expected_id: str | None):
+        """Prevent graph switches during a local read/write, without holding the
+        catalog lock needed by mutation callbacks. Never hold across model calls.
+        """
+        with self._activation_lock:
+            active = self.active()
+            if not active or (expected_id is not None and active["id"] != expected_id):
+                raise GraphLibraryError(409, "graph_changed")
+            yield active
+
     def activate(self, graph_id: str) -> dict[str, Any]:
-        with self._lock:
+        with self._activation_lock, self._lock:
             entry = self._require(graph_id)
             if graph_id != self._active_id:
                 self._cancel_timer()

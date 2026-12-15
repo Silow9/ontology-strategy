@@ -49,6 +49,12 @@ export function PropertyPanel({ concept }: PropertyPanelProps) {
         </h2>
       </div>
 
+      {concept.description && (
+        <p className="ws-body" style={{ marginBottom: 20, overflowWrap: 'anywhere' }}>
+          {concept.description}
+        </p>
+      )}
+
       {/* URI Badge */}
       <div style={{
         marginBottom: 20, padding: '8px 14px',

@@ -10,11 +10,12 @@ import { useState } from 'react';
 import { useVocabularies, useConceptHierarchy } from './queries';
 import { ConceptTree } from './ConceptTree';
 import { ImportDropzone } from './ImportDropzone';
+import { VocabularyGenerator } from './VocabularyGenerator';
 import type { ConceptNode, VocabularyScheme } from './types';
 import { useI18n } from '../../i18n';
 
 interface SidebarProps {
-  onSelectConcept: (concept: ConceptNode) => void;
+  onSelectConcept: (concept: ConceptNode | null) => void;
 }
 
 export function Sidebar({ onSelectConcept }: SidebarProps) {
@@ -24,6 +25,11 @@ export function Sidebar({ onSelectConcept }: SidebarProps) {
 
   // Auto-select first scheme
   const selectedSchemeUri = activeScheme ?? schemes[0]?.uri;
+
+  function selectScheme(uri: string) {
+    setActiveScheme(uri);
+    onSelectConcept(null);
+  }
 
   const {
     data: hierarchy = [],
@@ -62,7 +68,7 @@ export function Sidebar({ onSelectConcept }: SidebarProps) {
         ) : (
           <select
             value={selectedSchemeUri || ''}
-            onChange={(e) => setActiveScheme(e.target.value)}
+            onChange={(e) => selectScheme(e.target.value)}
             style={{
               width: '100%', appearance: 'none',
               background: 'rgba(0,0,0,0.3)',
@@ -107,6 +113,7 @@ export function Sidebar({ onSelectConcept }: SidebarProps) {
         padding: '12px 16px',
         borderTop: '1px solid rgba(88,166,255,0.15)',
       }}>
+        <VocabularyGenerator onImported={selectScheme} />
         <ImportDropzone />
       </div>
     </div>
