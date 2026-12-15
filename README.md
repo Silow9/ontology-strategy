@@ -25,10 +25,10 @@ Turn your documents into a knowledge graph, then ask questions in plain language
 | Step | What happens |
 | --- | --- |
 | **1. Collect** | Upload documents or connect data sources, and group them into libraries |
-| **2. Build** | Extract entities and relations with an LLM, ML, or patterns to build the knowledge graph |
-| **3. Ask** | Describe the problem in plain language; it is turned into facts and IF/THEN rules |
-| **4. Reason** | Forward chaining derives a verdict, constrained by the ontology, graph facts, and live node data |
-| **5. Decide** | Accept one of the suggested options; it becomes a new fact in the session, and the next round builds on it |
+| **2. Build**   | Extract entities and relations with an LLM, ML, or patterns to build the knowledge graph |
+| **3. Ask**     | Describe the problem in plain language; it is turned into facts and IF/THEN rules |
+| **4. Reason**  | Forward chaining derives a verdict, constrained by the ontology, graph facts, and live node data |
+| **5. Decide**  | Accept one of the suggested options; it becomes a new fact in the session, and the next round builds on it |
 
 ---
 
