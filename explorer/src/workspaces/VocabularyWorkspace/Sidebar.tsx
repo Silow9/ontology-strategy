@@ -6,7 +6,7 @@
  * - Shows the concept hierarchy tree for the active scheme
  * - Includes the import dropzone
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useVocabularies, useConceptHierarchy } from './queries';
 import { ConceptTree } from './ConceptTree';
 import { ImportDropzone } from './ImportDropzone';
@@ -16,9 +16,10 @@ import { useI18n } from '../../i18n';
 
 interface SidebarProps {
   onSelectConcept: (concept: ConceptNode | null) => void;
+  onActiveScheme?: (uri: string | undefined) => void;
 }
 
-export function Sidebar({ onSelectConcept }: SidebarProps) {
+export function Sidebar({ onSelectConcept, onActiveScheme }: SidebarProps) {
   const { t } = useI18n();
   const { data: schemes = [], isLoading: schemesLoading } = useVocabularies();
   const [activeScheme, setActiveScheme] = useState<string | undefined>();
@@ -30,6 +31,10 @@ export function Sidebar({ onSelectConcept }: SidebarProps) {
     setActiveScheme(uri);
     onSelectConcept(null);
   }
+
+  useEffect(() => {
+    onActiveScheme?.(selectedSchemeUri);
+  }, [onActiveScheme, selectedSchemeUri]);
 
   const {
     data: hierarchy = [],

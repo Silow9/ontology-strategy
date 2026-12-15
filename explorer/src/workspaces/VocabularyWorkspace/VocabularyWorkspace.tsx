@@ -127,13 +127,14 @@ const THEME_CSS = `
 
 export function VocabularyWorkspace() {
   const [selectedConcept, setSelectedConcept] = useState<ConceptNode | null>(null);
+  const [schemeUri, setSchemeUri] = useState<string | undefined>();
 
   return (
     <div className="vocab-workspace">
       <style>{THEME_CSS}</style>
 
       {/* Left: Sidebar with scheme list + concept tree + import */}
-      <Sidebar onSelectConcept={setSelectedConcept} />
+      <Sidebar onSelectConcept={setSelectedConcept} onActiveScheme={setSchemeUri} />
 
       {/* Right: Concept detail panel */}
       <div className="vocab-main">
@@ -145,7 +146,11 @@ export function VocabularyWorkspace() {
 
         <div className="vocab-main-content" style={{ padding: 32 }}>
           <div className="vocab-detail-glass">
-            <PropertyPanel concept={selectedConcept} />
+            <PropertyPanel
+              concept={selectedConcept}
+              schemeUri={schemeUri}
+              onSelectConcept={setSelectedConcept}
+            />
           </div>
         </div>
       </div>

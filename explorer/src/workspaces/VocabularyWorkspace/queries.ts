@@ -142,6 +142,77 @@ export function useResumeVocabularyJob() {
   });
 }
 
+export interface ConceptWrite {
+  scheme_uri: string;
+  pref_label: string;
+  alt_labels: string[];
+  description: string;
+  notation: string;
+  parent_uri: string | null;
+}
+
+export interface ConceptUpdate extends ConceptWrite {
+  uri: string;
+}
+
+async function conceptError(response: Response, fallback: string): Promise<never> {
+  const data = await response.json().catch(() => ({}));
+  throw new Error(typeof data.detail === 'string' ? data.detail : fallback);
+}
+
+export function useUpdateConcept(schemeUri?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: ConceptUpdate): Promise<ConceptNode> => {
+      const response = await fetch('/api/vocabulary/concepts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) await conceptError(response, 'save_failed');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hierarchy', schemeUri] });
+      queryClient.invalidateQueries({ queryKey: ['vocabularies'] });
+    },
+  });
+}
+
+export function useCreateConcept(schemeUri?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: ConceptWrite): Promise<ConceptNode> => {
+      const response = await fetch('/api/vocabulary/concepts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) await conceptError(response, 'create_failed');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hierarchy', schemeUri] });
+      queryClient.invalidateQueries({ queryKey: ['vocabularies'] });
+    },
+  });
+}
+
+export function useDeleteConcept(schemeUri?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (uri: string) => {
+      const params = new URLSearchParams({ uri, scheme: schemeUri || '' });
+      const response = await fetch(`/api/vocabulary/concepts?${params}`, { method: 'DELETE' });
+      if (!response.ok) await conceptError(response, 'delete_failed');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hierarchy', schemeUri] });
+      queryClient.invalidateQueries({ queryKey: ['vocabularies'] });
+    },
+  });
+}
+
 export const useImportVocabulary = (graphId?: string | null) => {
   const queryClient = useQueryClient();
   return useMutation({

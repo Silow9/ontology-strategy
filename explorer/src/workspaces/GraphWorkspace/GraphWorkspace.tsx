@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   Activity,
+  BookOpen,
   Clock3,
+  Shapes,
   Eye,
   Focus,
   GitBranch,
@@ -51,6 +53,8 @@ import { shouldFetchTemporalBounds, shouldFetchTemporalSnapshot } from "./tempor
 import { createTemporalSnapshotGuards, type TemporalSnapshotResponse } from "./temporalSnapshotGuards";
 import { SMALL_GRAPH_MAX_NODES } from "./smallGraphLayout";
 import { buildRealtimeEdgeAttributes } from "./realtimeGraphAttributes";
+import { isOntologyNodeType, readOntologyLayerVisible, writeOntologyLayerVisible } from "./ontologyLayer";
+import { isVocabularyNodeType, readVocabularyLayerVisible, writeVocabularyLayerVisible } from "./vocabularyLayer";
 import type { LinkPrediction, PathResponse } from "./GraphInspectorPanel";
 import type { MarkdownApplyResult } from "./markdownResourceClient";
 import {
@@ -1421,6 +1425,13 @@ function GraphWorkspaceView({ externalFocusNodeId, externalFocusToken, onDirtyCh
     }));
   }, [t]);
 
+  const [showVocabulary, setShowVocabulary] = useState(readVocabularyLayerVisible);
+  const [showOntology, setShowOntology] = useState(readOntologyLayerVisible);
+  const showVocabularyRef = useRef(showVocabulary);
+  const showOntologyRef = useRef(showOntology);
+  showVocabularyRef.current = showVocabulary;
+  showOntologyRef.current = showOntology;
+
   const {
     data: summary,
     isLoading,
@@ -1430,6 +1441,8 @@ function GraphWorkspaceView({ externalFocusNodeId, externalFocusToken, onDirtyCh
     refetch: refetchGraph,
   } = useLoadGraph({
     enabled: true,
+    includeVocabulary: showVocabulary,
+    includeOntology: showOntology,
     onGraphReady: applyGraphReadySummary,
     onProgress: handleLoadProgress,
   });
@@ -2006,7 +2019,10 @@ function GraphWorkspaceView({ externalFocusNodeId, externalFocusToken, onDirtyCh
           void queryClient.invalidateQueries(undefined, { cancelRefetch: false });
           return;
         }
-        if (eventType === "ADD_NODE" && payload?.id) {
+        const nodeType = payload?.type;
+        const layerVisible = (showVocabularyRef.current || !isVocabularyNodeType(nodeType))
+          && (showOntologyRef.current || !isOntologyNodeType(nodeType));
+        if (eventType === "ADD_NODE" && payload?.id && layerVisible) {
           batchMergeNodes([
             {
               id: payload.id,
@@ -3012,6 +3028,34 @@ function GraphWorkspaceView({ externalFocusNodeId, externalFocusToken, onDirtyCh
 
   const utilityToolbarItems = useMemo<GraphToolbarItem[]>(() => [
     {
+      id: "vocabulary-layer",
+      label: t("toolbar.vocabulary"),
+      title: showVocabulary ? t("toolbar.vocabularyHideTitle") : t("toolbar.vocabularyShowTitle"),
+      icon: BookOpen,
+      compact: true,
+      active: showVocabulary,
+      disabled: showLoadingOverlay,
+      onClick: () => {
+        const next = !showVocabulary;
+        writeVocabularyLayerVisible(next);
+        setShowVocabulary(next);
+      },
+    },
+    {
+      id: "ontology-layer",
+      label: t("toolbar.ontology"),
+      title: showOntology ? t("toolbar.ontologyHideTitle") : t("toolbar.ontologyShowTitle"),
+      icon: Shapes,
+      compact: true,
+      active: showOntology,
+      disabled: showLoadingOverlay,
+      onClick: () => {
+        const next = !showOntology;
+        writeOntologyLayerVisible(next);
+        setShowOntology(next);
+      },
+    },
+    {
       id: "reload",
       label: t("toolbar.reload"),
       title: t("toolbar.reloadTitle"),
@@ -3021,7 +3065,7 @@ function GraphWorkspaceView({ externalFocusNodeId, externalFocusToken, onDirtyCh
       disabled: showLoadingOverlay,
       onClick: reload,
     },
-  ], [locale, reload, showLoadingOverlay, t]);
+  ], [locale, reload, showLoadingOverlay, showOntology, showVocabulary, t]);
 
   const searchDisabled = showLoadingOverlay || !searchQuery.trim();
 

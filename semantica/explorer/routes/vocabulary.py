@@ -1,18 +1,26 @@
 ﻿"""
-Vocabulary routes for SKOS scheme discovery, hierarchy browsing, and import.
+Vocabulary routes for SKOS scheme discovery, hierarchy browsing, import, and editing.
 """
 
 import asyncio
 from collections import defaultdict
 from contextlib import nullcontext
 from typing import Dict, List, Optional
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 
 from ..dependencies import get_session
 from ..graph_library import GraphLibraryError
 from ..model_settings import ModelSettingsStore
-from ..schemas import ConceptNode, ConceptSummary, VocabularyImportResponse, VocabularyScheme
+from ..schemas import (
+    ConceptNode,
+    ConceptSummary,
+    ConceptUpdate,
+    ConceptWrite,
+    VocabularyImportResponse,
+    VocabularyScheme,
+)
 from ..session import GraphSession
 from ..utils.rdf_parser import parse_skos_file
 from ..vocabulary_context import collect_graph_terms
@@ -312,3 +320,222 @@ async def import_vocabulary(
         edges_added=edges_added,
         format=parse_format,
     )
+
+
+_MAX_LABEL = 300
+_MAX_TEXT = 4000
+_MAX_NOTATION = 120
+_MAX_ALT_LABELS = 40
+
+
+class VocabularyEditError(Exception):
+    def __init__(self, status_code: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status_code = status_code
+        self.detail = detail
+
+
+def _clean_text(value: str) -> str:
+    return " ".join(value.split())
+
+
+def _prepare_fields(body: ConceptWrite) -> tuple[str, str, list[str], str, str, Optional[str]]:
+    scheme = body.scheme_uri.strip()
+    if not scheme:
+        raise VocabularyEditError(404, "scheme_not_found")
+    label = _clean_text(body.pref_label)
+    if not label:
+        raise VocabularyEditError(422, "label_required")
+    if len(label) > _MAX_LABEL:
+        raise VocabularyEditError(422, "label_too_long")
+    description = _clean_text(body.description)
+    if len(description) > _MAX_TEXT:
+        raise VocabularyEditError(422, "description_too_long")
+    notation = _clean_text(body.notation)
+    if len(notation) > _MAX_NOTATION:
+        raise VocabularyEditError(422, "notation_too_long")
+    alt_labels: list[str] = []
+    for item in body.alt_labels:
+        text = _clean_text(item)
+        if len(text) > _MAX_LABEL:
+            raise VocabularyEditError(422, "label_too_long")
+        if text and text not in alt_labels:
+            alt_labels.append(text)
+    if len(alt_labels) > _MAX_ALT_LABELS:
+        raise VocabularyEditError(422, "too_many_alt_labels")
+    parent = _clean_text(body.parent_uri or "") or None
+    return scheme, label, alt_labels, description, notation, parent
+
+
+def _scheme_concepts(session: GraphSession, scheme_uri: str) -> tuple[Dict[str, dict], Dict[str, str]]:
+    scheme = session.get_node(scheme_uri)
+    if scheme is None or scheme.get("type") != "skos:ConceptScheme":
+        raise VocabularyEditError(404, "scheme_not_found")
+    nodes, _ = session.get_nodes(node_type="skos:Concept", skip=0, limit=999_999)
+    edges, _ = session.get_edges(skip=0, limit=999_999)
+    member_ids = _collect_scheme_members(edges, scheme_uri)
+    parent_by_child = _collect_parent_map(member_ids, edges)
+    concepts = {node.get("id"): node for node in nodes if node.get("id") in member_ids}
+    return concepts, parent_by_child
+
+
+def _descendants(uri: str, parent_by_child: Dict[str, str]) -> set[str]:
+    children: Dict[str, List[str]] = defaultdict(list)
+    for child, parent in parent_by_child.items():
+        children[parent].append(child)
+    found: set[str] = set()
+    stack = list(children.get(uri, []))
+    while stack:
+        current = stack.pop()
+        if current in found:
+            continue
+        found.add(current)
+        stack.extend(children.get(current, []))
+    return found
+
+
+def _require_parent(
+    uri: str,
+    parent: Optional[str],
+    concepts: Dict[str, dict],
+    parent_by_child: Dict[str, str],
+) -> None:
+    if parent is None:
+        return
+    if parent == uri or parent not in concepts or parent in _descendants(uri, parent_by_child):
+        raise VocabularyEditError(422, "invalid_parent")
+
+
+def _clear_parent_links(session: GraphSession, uri: str) -> None:
+    session.remove_edges(source_id=uri, edge_types={"skos:broader"})
+    session.remove_edges(target_id=uri, edge_types={"skos:narrower"})
+    session.remove_edges(source_id=uri, edge_types={"skos:topConceptOf"})
+    session.remove_edges(target_id=uri, edge_types={"skos:hasTopConcept"})
+
+
+def _attach_parent(session: GraphSession, uri: str, scheme_uri: str, parent: Optional[str]) -> None:
+    try:
+        if parent:
+            session.add_edge(uri, parent, edge_type="skos:broader")
+            return
+        session.add_edge(uri, scheme_uri, edge_type="skos:topConceptOf")
+        session.add_edge(scheme_uri, uri, edge_type="skos:hasTopConcept")
+    except ValueError as exc:
+        raise VocabularyEditError(422, "invalid_parent") from exc
+
+
+def _write_fields(
+    session: GraphSession,
+    uri: str,
+    label: str,
+    alt_labels: list[str],
+    description: str,
+    notation: str,
+) -> None:
+    session.set_node_property(uri, "content", label)
+    session.set_node_property(uri, "pref_label", label)
+    session.set_node_property(uri, "alt_labels", alt_labels)
+    session.set_node_property(uri, "description", description or None)
+    session.set_node_property(uri, "notation", notation or None)
+
+
+def _summary_for(session: GraphSession, uri: str, scheme_uri: str, parent: Optional[str]) -> ConceptSummary:
+    node = session.get_node(uri)
+    if node is None:
+        raise VocabularyEditError(404, "concept_not_found")
+    return _concept_summary(node, scheme_uri=scheme_uri, parent_uri=parent)
+
+
+def _require_member(uri: str, concepts: Dict[str, dict]) -> None:
+    node = concepts.get(uri)
+    if node is None:
+        raise VocabularyEditError(422, "concept_not_in_scheme")
+    if node.get("type") != "skos:Concept":
+        raise VocabularyEditError(422, "not_a_concept")
+
+
+def _apply_concept_update(session: GraphSession, body: ConceptUpdate) -> ConceptSummary:
+    scheme, label, alt_labels, description, notation, parent = _prepare_fields(body)
+    uri = body.uri.strip()
+    existing = session.get_node(uri)
+    if existing is None:
+        raise VocabularyEditError(404, "concept_not_found")
+    if existing.get("type") != "skos:Concept":
+        raise VocabularyEditError(422, "not_a_concept")
+    concepts, parent_by_child = _scheme_concepts(session, scheme)
+    _require_member(uri, concepts)
+    _require_parent(uri, parent, concepts, parent_by_child)
+    _write_fields(session, uri, label, alt_labels, description, notation)
+    if parent_by_child.get(uri) != parent:
+        _clear_parent_links(session, uri)
+        _attach_parent(session, uri, scheme, parent)
+    return _summary_for(session, uri, scheme, parent)
+
+
+def _apply_concept_create(session: GraphSession, body: ConceptWrite) -> ConceptSummary:
+    scheme, label, alt_labels, description, notation, parent = _prepare_fields(body)
+    concepts, parent_by_child = _scheme_concepts(session, scheme)
+    _require_parent("", parent, concepts, parent_by_child)
+    uri = f"{scheme}#{uuid4().hex[:12]}"
+    while session.get_node(uri) is not None:
+        uri = f"{scheme}#{uuid4().hex[:12]}"
+    properties: dict = {"pref_label": label, "alt_labels": alt_labels}
+    if description:
+        properties["description"] = description
+    if notation:
+        properties["notation"] = notation
+    session.add_node(uri, "skos:Concept", content=label, **properties)
+    session.add_edge(uri, scheme, edge_type="skos:inScheme")
+    _attach_parent(session, uri, scheme, parent)
+    return _summary_for(session, uri, scheme, parent)
+
+
+def _apply_concept_delete(session: GraphSession, uri: str, scheme: str) -> None:
+    uri = uri.strip()
+    scheme = scheme.strip()
+    existing = session.get_node(uri)
+    if existing is None:
+        raise VocabularyEditError(404, "concept_not_found")
+    if existing.get("type") != "skos:Concept":
+        raise VocabularyEditError(422, "not_a_concept")
+    concepts, parent_by_child = _scheme_concepts(session, scheme)
+    _require_member(uri, concepts)
+    grandparent = parent_by_child.get(uri)
+    children = [child for child, parent in parent_by_child.items() if parent == uri]
+    for child in children:
+        _clear_parent_links(session, child)
+        _attach_parent(session, child, scheme, grandparent)
+    if session.delete_node(uri) is None:
+        raise VocabularyEditError(404, "concept_not_found")
+
+
+def _edit(action):
+    try:
+        return action()
+    except VocabularyEditError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.patch("/concepts", response_model=ConceptSummary)
+async def update_concept(
+    body: ConceptUpdate,
+    session: GraphSession = Depends(get_session),
+):
+    return await asyncio.to_thread(_edit, lambda: _apply_concept_update(session, body))
+
+
+@router.post("/concepts", response_model=ConceptSummary, status_code=201)
+async def create_concept(
+    body: ConceptWrite,
+    session: GraphSession = Depends(get_session),
+):
+    return await asyncio.to_thread(_edit, lambda: _apply_concept_create(session, body))
+
+
+@router.delete("/concepts", status_code=204)
+async def delete_concept(
+    uri: str = Query(..., description="Concept URI"),
+    scheme: str = Query(..., description="ConceptScheme URI"),
+    session: GraphSession = Depends(get_session),
+):
+    await asyncio.to_thread(_edit, lambda: _apply_concept_delete(session, uri, scheme))

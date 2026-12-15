@@ -122,7 +122,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Union
 
 import yaml
 
@@ -918,7 +918,9 @@ class ContextGraph:
         """Set *property_name* on an existing node; ``None`` removes it.
 
         ``to_dict`` lets ``metadata`` override ``properties``, so a key already
-        mirrored into ``metadata`` is updated there as well.
+        mirrored into ``metadata`` is updated there as well. ``content`` is
+        stored on the node itself and copied over any property of the same
+        name, so writing ``content`` updates that field.
 
         Returns:
             ``True`` when the node changed, ``False`` when it was already in
@@ -931,7 +933,16 @@ class ContextGraph:
             node = self.nodes.get(node_id)
             if node is None:
                 raise KeyError(node_id)
-            if value is None:
+            if property_name == "content" and value is not None:
+                text = str(value)
+                if node.content == text:
+                    return False
+                node.content = text
+                if "content" in node.properties:
+                    node.properties["content"] = text
+                if "content" in node.metadata:
+                    node.metadata["content"] = text
+            elif value is None:
                 if property_name not in node.properties and property_name not in node.metadata:
                     return False
                 node.properties.pop(property_name, None)
@@ -946,6 +957,40 @@ class ContextGraph:
             payload = node.to_dict()
         self._emit_mutation("UPDATE_NODE", node_id, payload)
         return True
+
+    def remove_edges(
+        self,
+        *,
+        source_id: Optional[str] = None,
+        target_id: Optional[str] = None,
+        edge_types: Optional[Iterable[str]] = None,
+    ) -> int:
+        """Drop edges that match every provided filter.
+
+        At least one of ``source_id``, ``target_id``, or ``edge_types`` is
+        required. Indexes are updated with the edge list.
+        """
+        types = set(edge_types) if edge_types is not None else None
+        if source_id is None and target_id is None and not types:
+            raise ValueError("refusing to remove every edge")
+
+        with self._lock:
+            matched = [
+                edge
+                for edge in list(self.edges)
+                if (source_id is None or edge.source_id == source_id)
+                and (target_id is None or edge.target_id == target_id)
+                and (types is None or edge.edge_type in types)
+            ]
+            payloads = []
+            for edge in matched:
+                self._drop_edge_from_indexes(edge)
+                payloads.append((edge.edge_id, edge.to_dict()))
+            if matched:
+                self._analytics_cache.clear()
+        for edge_id, payload in payloads:
+            self._emit_mutation("REMOVE_EDGE", edge_id, payload)
+        return len(payloads)
 
     def get_node_attributes(
         self,

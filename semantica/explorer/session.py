@@ -927,6 +927,25 @@ class GraphSession:
                 self._search_index.upsert(normalized)
         return added
 
+    def remove_edges(
+        self,
+        *,
+        source_id: Optional[str] = None,
+        target_id: Optional[str] = None,
+        edge_types: Optional[Iterable[str]] = None,
+    ) -> int:
+        """Remove edges matching the given endpoint and type filters."""
+        with self._lock:
+            removed = self.graph.remove_edges(
+                source_id=source_id,
+                target_id=target_id,
+                edge_types=edge_types,
+            )
+            has_mutation_callback = callable(getattr(self.graph, "mutation_callback", None))
+            if removed and not has_mutation_callback:
+                self._bump_graph_revision_locked()
+        return removed
+
     def set_node_property(self, node_id: str, property_name: str, value: Any) -> bool:
         """Set or remove (``None``) one property. Raises ``KeyError`` for an unknown node."""
         with self._lock:

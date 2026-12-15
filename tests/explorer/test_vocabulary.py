@@ -603,3 +603,95 @@ def test_import_rejects_cyclic_hierarchy_before_writing_nodes():
     assert response.status_code == 422
     assert "cycle" in response.json()["detail"].lower()
     mock_session.add_nodes_and_edges.assert_called_once()
+
+
+def _concept_editor():
+    api = FastAPI()
+    api.include_router(router)
+    session = GraphSession(ContextGraph(advanced_analytics=False))
+    api.dependency_overrides[get_session] = lambda: session
+    session.add_node("http://example.org/S", "skos:ConceptScheme", content="Scheme")
+    session.add_node("http://example.org/A", "skos:Concept", content="Alpha", pref_label="Alpha")
+    session.add_node("http://example.org/B", "skos:Concept", content="Beta", pref_label="Beta")
+    session.add_node("http://example.org/C", "skos:Concept", content="Gamma", pref_label="Gamma")
+    for concept in ("http://example.org/A", "http://example.org/B", "http://example.org/C"):
+        session.add_edge(concept, "http://example.org/S", edge_type="skos:inScheme")
+    session.add_edge("http://example.org/A", "http://example.org/S", edge_type="skos:topConceptOf")
+    session.add_edge("http://example.org/B", "http://example.org/A", edge_type="skos:broader")
+    session.add_edge("http://example.org/C", "http://example.org/B", edge_type="skos:broader")
+    return TestClient(api), session
+
+
+def _concept_body(**overrides):
+    body = {
+        "scheme_uri": "http://example.org/S",
+        "pref_label": "贝塔",
+        "alt_labels": ["β"],
+        "description": "第二个概念",
+        "notation": "B1",
+        "parent_uri": None,
+    }
+    body.update(overrides)
+    return body
+
+
+def test_edit_concept_updates_label_definition_and_parent():
+    client, session = _concept_editor()
+    response = client.patch(
+        "/api/vocabulary/concepts",
+        json=_concept_body(uri="http://example.org/B", parent_uri=None),
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["pref_label"] == "贝塔"
+    assert payload["description"] == "第二个概念"
+    assert payload["notation"] == "B1"
+    assert payload["alt_labels"] == ["β"]
+    assert payload["parent_uri"] is None
+    assert session.get_node("http://example.org/B")["content"] == "贝塔"
+
+    tree = client.get("/api/vocabulary/hierarchy?scheme=http://example.org/S").json()
+    beta = next(node for node in tree if node["uri"] == "http://example.org/B")
+    assert beta["children"][0]["uri"] == "http://example.org/C"
+
+
+def test_edit_concept_rejects_a_parent_cycle_without_writing():
+    client, session = _concept_editor()
+    response = client.patch(
+        "/api/vocabulary/concepts",
+        json=_concept_body(uri="http://example.org/A", pref_label="改名", parent_uri="http://example.org/B"),
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "invalid_parent"
+    assert session.get_node("http://example.org/A")["content"] == "Alpha"
+
+
+def test_edit_concept_requires_a_label():
+    client, _session = _concept_editor()
+    response = client.patch(
+        "/api/vocabulary/concepts",
+        json=_concept_body(uri="http://example.org/B", pref_label="   "),
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "label_required"
+
+
+def test_create_and_delete_concept_keeps_the_remaining_hierarchy():
+    client, _session = _concept_editor()
+    created = client.post("/api/vocabulary/concepts", json=_concept_body(parent_uri="http://example.org/A"))
+    assert created.status_code == 201
+    created_uri = created.json()["uri"]
+    assert created.json()["parent_uri"] == "http://example.org/A"
+
+    removed = client.delete(
+        "/api/vocabulary/concepts",
+        params={"uri": "http://example.org/B", "scheme": "http://example.org/S"},
+    )
+    assert removed.status_code == 204
+
+    tree = client.get("/api/vocabulary/hierarchy?scheme=http://example.org/S").json()
+    alpha = next(node for node in tree if node["uri"] == "http://example.org/A")
+    child_uris = {child["uri"] for child in alpha["children"]}
+    assert "http://example.org/C" in child_uris
+    assert created_uri in child_uris
+    assert "http://example.org/B" not in child_uris

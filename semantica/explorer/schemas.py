@@ -444,6 +444,19 @@ class ConceptNode(BaseModel):
     children: Optional[List["ConceptNode"]] = None
 
 
+class ConceptWrite(BaseModel):
+    scheme_uri: str
+    pref_label: str
+    alt_labels: List[str] = Field(default_factory=list)
+    description: str = ""
+    notation: str = ""
+    parent_uri: Optional[str] = None
+
+
+class ConceptUpdate(ConceptWrite):
+    uri: str
+
+
 class VocabularyImportResponse(BaseModel):
     status: str = "success"
     filename: Optional[str] = None

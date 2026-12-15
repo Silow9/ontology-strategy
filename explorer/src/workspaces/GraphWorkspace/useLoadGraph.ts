@@ -23,6 +23,8 @@ import {
   resolveNodeLayoutPosition,
 } from "./smallGraphLayout";
 import type { GraphLoadProgress, GraphLoadSummary } from "./types";
+import { isOntologyNodeType } from "./ontologyLayer";
+import { isVocabularyNodeType } from "./vocabularyLayer";
 
 const SEMANTIC_COLOR_FIELDS = [
   "community",
@@ -477,15 +479,17 @@ function yieldToMain(): Promise<void> {
 
 interface UseLoadGraphOptions {
   enabled?: boolean;
+  includeVocabulary?: boolean;
+  includeOntology?: boolean;
   onGraphReady?: (summary: GraphLoadSummary) => void;
   onProgress?: (progress: GraphLoadProgress) => void;
 }
 
 export function useLoadGraph(options: UseLoadGraphOptions = {}) {
-  const { enabled = true, onGraphReady, onProgress } = options;
+  const { enabled = true, includeVocabulary = true, includeOntology = true, onGraphReady, onProgress } = options;
 
   return useQuery<GraphLoadSummary>({
-    queryKey: ["graph", "full-load"],
+    queryKey: ["graph", "full-load", { includeVocabulary, includeOntology }],
     enabled,
     staleTime: Infinity,
     retry: 0,
@@ -501,7 +505,11 @@ export function useLoadGraph(options: UseLoadGraphOptions = {}) {
         message: message("graph.msg.prepare"),
       }));
 
-      const fetchedNodes = await fetchAllNodes(signal, onProgress);
+      const allNodes = await fetchAllNodes(signal, onProgress);
+      const fetchedNodes = allNodes.filter((node) =>
+        (includeVocabulary || !isVocabularyNodeType(node.type))
+        && (includeOntology || !isOntologyNodeType(node.type)),
+      );
       const nodeIds = new Set(fetchedNodes.map((node) => node.id));
       const fetchedEdges = await fetchAllEdges(
         signal,
