@@ -1233,7 +1233,7 @@ const shellStyles = `
     }
 
     .workspace-header-main {
-      justify-content: space-between;
+      justify-content: flex-start;
     }
 
     .workspace-subtitle {
@@ -1661,7 +1661,6 @@ export default function App() {
           title={t('ontology.title')}
           subtitle={t('ontology.subtitle')}
           kicker={t('ontology.kicker')}
-          compact
         >
           <ErrorBoundary key="ontology-hub">
             <Suspense fallback={<WorkspaceFallback />}>
