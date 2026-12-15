@@ -1321,7 +1321,7 @@ export const zh: Record<MessageKey, string> = {
   "workspace.loading": "正在加载工作区…",
   "confirm.discardDraft": "放弃尚未应用的 Markdown 草稿并离开此资源？",
 
-  "explore.title": "探索",
+  "explore.title": "全量图谱",
   "explore.subtitleMemories": "浏览并编辑规范的 AgentMemory 文档。",
   "explore.subtitleVocabulary": "浏览图谱，并在不离开工作区的情况下切换视图。",
   "explore.kickerGraph": "图谱工作室",

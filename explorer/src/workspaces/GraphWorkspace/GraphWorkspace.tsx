@@ -179,6 +179,7 @@ const DEFAULT_EFFECTS_STATE: GraphEffectsState = {
   lensMode: "neighborhood",
   effectQuality: "bounded",
 };
+const SHOW_GRAPH_TIMELINE = false;
 const LazyTimelinePanel = lazy(() => import("./TimelinePanel").then((module) => ({ default: module.TimelinePanel })));
 const LazyGraphInspectorPanel = lazy(() => import("./GraphInspectorPanel").then((module) => ({ default: module.GraphInspectorPanel })));
 
@@ -686,6 +687,9 @@ const HUD_CSS = `
     overflow: hidden;
     border-radius: 20px 20px 0 0;
     background: ${GRAPH_THEME.ui.surface.stage};
+  }
+  .explore-scene-card:not(:has(.explore-scene-footer)) .explore-scene-shell {
+    border-radius: 20px;
   }
   .explore-scene-stage {
     position: relative;
@@ -3477,15 +3481,17 @@ function GraphWorkspaceView({ externalFocusNodeId, externalFocusToken, onDirtyCh
                 </div>
               ) : null}
 
-              <div className="explore-scene-footer">
-                <Suspense fallback={<div style={timelineFallbackStyle}>{t("toolbar.loadingTimeline")}</div>}>
-                  <LazyTimelinePanel
-                    onTimeChange={onTimeChange}
-                    minDate={temporalBounds?.min ?? undefined}
-                    maxDate={temporalBounds?.max ?? undefined}
-                  />
-                </Suspense>
-              </div>
+              {SHOW_GRAPH_TIMELINE ? (
+                <div className="explore-scene-footer">
+                  <Suspense fallback={<div style={timelineFallbackStyle}>{t("toolbar.loadingTimeline")}</div>}>
+                    <LazyTimelinePanel
+                      onTimeChange={onTimeChange}
+                      minDate={temporalBounds?.min ?? undefined}
+                      maxDate={temporalBounds?.max ?? undefined}
+                    />
+                  </Suspense>
+                </div>
+              ) : null}
             </SurfaceCard>
           </div>
 
