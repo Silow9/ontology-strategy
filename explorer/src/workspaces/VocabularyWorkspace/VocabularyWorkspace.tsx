@@ -89,6 +89,20 @@ const THEME_CSS = `
     background: var(--ws-green-soft);
   }
   .vocab-modes:disabled label { cursor: default; opacity: 0.7; }
+  .vocab-sizes label { flex: 1 0 108px; flex-direction: column; padding: 8px 4px; gap: 3px; }
+  .vocab-sizes small { font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.88; }
+  .vocab-generator .vocab-size-note { color: #efbf77; }
+  .vocab-generator p.vocab-size-note { margin: 0 0 12px; }
+  .vocab-stats {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .vocab-stats meter { width: 100%; height: 8px; }
+  .vocab-stats meter::-webkit-meter-bar { background: var(--ws-border); border: 0; }
+  .vocab-stats meter::-webkit-meter-optimum-value { background: #56d3a0; }
   .vocab-active-graph { font-size: 13px; color: #9ee8d7; margin-bottom: 14px; }
   .vocab-generator textarea { resize: vertical; line-height: 1.6; margin-bottom: 6px; }
   .vocab-generator [role="alert"] { margin-top: 12px; font-size: 13px; color: var(--ws-red); }

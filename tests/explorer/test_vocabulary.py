@@ -1,6 +1,7 @@
 ﻿"""Tests for vocabulary explorer routes."""
 
 import json
+import time
 from unittest.mock import MagicMock
 
 import pytest
@@ -26,6 +27,73 @@ app.include_router(router)
 mock_session = MagicMock()
 app.dependency_overrides[get_session] = lambda: mock_session
 client = TestClient(app)
+
+
+class _Body:
+    def __init__(self, status_code, payload):
+        self.status_code = status_code
+        self._payload = payload
+        self.text = json.dumps(payload, ensure_ascii=False)
+
+    def json(self):
+        return self._payload
+
+
+def _section(prompt, name):
+    rows = []
+    reading = False
+    for line in prompt.splitlines():
+        if line == f"{name}:":
+            reading = True
+            continue
+        if reading and line.endswith(":") and "\t" not in line:
+            break
+        if reading and line:
+            rows.append(line)
+    return rows
+
+
+def scripted_vocabulary_chat(settings, prompt, **kwargs):
+    if "Task: propose" in prompt:
+        return json.dumps({"label": "生产", "terms": [
+            {"label": "新类别", "parent": "", "definition": "不在图谱"},
+            {"label": "注塑机", "parent": "新类别", "definition": "一种设备"},
+        ]}, ensure_ascii=False)
+    if "Task: add" in prompt:
+        return json.dumps({"additions": [
+            {"label": "新类别", "parent": "", "definition": "不在图谱"},
+        ]}, ensure_ascii=False)
+    if "Task: classify" in prompt:
+        assigned = _section(prompt, "Assigned")
+        targets = _section(prompt, "Targets")
+        root = (assigned or targets)[0].split("\t", 1)[0]
+        return json.dumps({"parents": [
+            {"id": line.split("\t", 1)[0], "parent": "" if line.startswith(root + "\t") else root}
+            for line in targets
+        ]})
+    if "Task: define" in prompt:
+        return json.dumps({"definitions": [
+            {"id": line.split("\t", 1)[0], "definition": "一种设备"} for line in _section(prompt, "Targets")
+        ]}, ensure_ascii=False)
+    raise AssertionError(prompt[:160])
+
+
+def generate(api, payload):
+    response = api.post("/api/vocabulary/generate", json=payload)
+    if response.status_code != 202:
+        return response
+    job_id = response.json()["job_id"]
+    for _ in range(500):
+        job = api.get(f"/api/vocabulary/jobs/{job_id}").json()
+        if job["status"] != "running":
+            break
+        time.sleep(0.01)
+    else:
+        raise AssertionError(job)
+    if job["status"] == "complete":
+        return _Body(200, job["draft"])
+    code = {"llm_timeout": 504, "llm_unavailable": 502}.get(job["error"], 502)
+    return _Body(code, {"detail": job["error"]})
 
 
 MINIMAL_TTL = b"""
@@ -78,16 +146,15 @@ def test_generate_preview_and_import_round_trip(generation_client, monkeypatch):
     store.update("llm", "http://model.test/v1", "example", "private-key", thinking_mode="on")
     vocabulary = {
         "label": "注塑设备",
-        "concepts": [{
-            "label": "注塑机",
-            "definition": "一种塑料成型设备。",
-            "children": [{"label": "电动注塑机", "definition": '由“电机”驱动的 "注塑机"。'}],
-        }],
+        "terms": [
+            {"label": "注塑机", "parent": "", "definition": "一种塑料成型设备。"},
+            {"label": "电动注塑机", "parent": "注塑机", "definition": '由“电机”驱动的 "注塑机"。'},
+        ],
     }
     calls = []
 
     def chat(settings, prompt, **kwargs):
-        assert prompt == "注塑设备"
+        assert "注塑设备" in prompt
         assert settings["model"] == "example"
         calls.append(kwargs["extra"])
         if len(calls) == 1:
@@ -95,7 +162,7 @@ def test_generate_preview_and_import_round_trip(generation_client, monkeypatch):
         return f"<think>...</think>\n```json\n{json.dumps(vocabulary)}\n```"
 
     monkeypatch.setattr("semantica.explorer.natural_reasoning.chat", chat)
-    response = generation_client.post("/api/vocabulary/generate", json={"topic": " 注塑设备 "})
+    response = generate(generation_client, {"topic": " 注塑设备 "})
     assert response.status_code == 200, response.text
     assert "private-key" not in response.text
     assert calls[0]["chat_template_kwargs"]["enable_thinking"] is True
@@ -126,6 +193,61 @@ def test_generate_requires_topic_and_configured_model(generation_client):
     assert generation_client.post(url, json={"topic": "设备" * 200}).status_code == 422
 
 
+def test_vocabulary_diagnostics_capture_retries_without_logging_content(generation_client, monkeypatch, tmp_path):
+    import httpx
+
+    monkeypatch.setenv("SEMANTICA_DATA_DIR", str(tmp_path))
+    generation_client.app.state.model_settings.update("llm", "http://model.test/v1", "Kimi-K2.6", "secret-key")
+    responses = [
+        httpx.Response(400, json={"error": {"message": "temperature unsupported: private-prompt"}}),
+        httpx.Response(200, json={"choices": [{
+            "finish_reason": "length",
+            "message": {"content": '{"label":"private-output","concepts":[{}', "reasoning_content": "private-thought"},
+        }], "usage": {"completion_tokens": 4096}}),
+    ]
+    monkeypatch.setattr("semantica.explorer.model_settings.httpx.post", MagicMock(side_effect=responses))
+    result = generate(generation_client, {"topic": "private-prompt"})
+    assert result.json() == {"detail": "invalid_vocabulary"}
+    text = (tmp_path / "logs" / "vocabulary-generation.log").read_text(encoding="utf-8")
+    for value in ("secret-key", "private-prompt", "private-output", "private-thought", "model.test"):
+        assert value not in text
+    event = json.loads(text)
+    assert event["mode"] == "text" and event["model"] == "Kimi-K2.6"
+    assert event["stage"] == "json" and event["error"] == "NaturalReasoningError"
+    assert event["json_position"]["line"] == 1
+    first, second = event["attempts"]
+    assert first["status"] == 400 and "temperature" in first["hints"]
+    assert first["temperature"] == 0 and first["json_object"] is True
+    assert second["status"] == 200 and second["json_object"] is False
+    assert second["finish_reason"] == "length" and second["completion_tokens"] == 4096
+
+
+def test_vocabulary_diagnostics_retry_truncated_definition_without_logging_terms(generation_client, monkeypatch, tmp_path):
+    monkeypatch.setenv("SEMANTICA_DATA_DIR", str(tmp_path))
+    generation_client.app.state.model_settings.update("llm", "http://model.test/v1", "example", "")
+    define_calls = 0
+
+    def chat(settings, prompt, **kwargs):
+        nonlocal define_calls
+        if "Task: propose" in prompt:
+            terms = [{"label": f"tool-{i}", "parent": ""} for i in range(3)]
+            return json.dumps({"label": "Tools", "terms": terms})
+        define_calls += 1
+        if define_calls == 1:
+            return '{"definitions":[{"id":"001","definition":'
+        ids = [line.split("\t", 1)[0] for line in _section(prompt, "Targets")]
+        return json.dumps({"definitions": [{"id": ident, "definition": "Example"} for ident in ids]})
+
+    monkeypatch.setattr("semantica.explorer.natural_reasoning.chat", chat)
+    result = generate(generation_client, {"topic": "private-input", "size": "compact"})
+    assert result.status_code == 200, result.text
+    assert result.json()["generated_count"] == 3
+    text = (tmp_path / "logs" / "vocabulary-generation.log").read_text(encoding="utf-8")
+    assert "private-" not in text and "tool-" not in text
+    event = json.loads(text)
+    assert event["reason"] == "truncated_batch" and event["stage"] == "complete"
+
+
 @pytest.fixture
 def graph_client(generation_client, tmp_path, monkeypatch):
     app = generation_client.app
@@ -140,17 +262,7 @@ def graph_client(generation_client, tmp_path, monkeypatch):
     library = GraphLibrary(tmp_path / "graphs", session)
     library.attach(adopt_session=True)
     app.state.graph_library = library
-    reply = {
-        "label": "生产",
-        "concepts": [
-            {"label": "已有词", "definition": "重复"},
-            {"label": "已有别名", "definition": "重复"},
-            {"label": "新类别", "definition": "不在图谱", "source": "graph", "children": [
-                {"label": "注塑机", "definition": "一种设备", "source": "ai"},
-            ]},
-        ],
-    }
-    chat = MagicMock(return_value=json.dumps(reply, ensure_ascii=False))
+    chat = MagicMock(side_effect=scripted_vocabulary_chat)
     monkeypatch.setattr("semantica.explorer.natural_reasoning.chat", chat)
     return generation_client, library, chat
 
@@ -158,17 +270,18 @@ def graph_client(generation_client, tmp_path, monkeypatch):
 def test_graph_only_filters_unmatched_and_existing_terms(graph_client):
     api, library, chat = graph_client
     active_id = library.active()["id"]
-    response = api.post("/api/vocabulary/generate", json={
-        "mode": "graph", "topic": "ignored focus", "graph_id": active_id,
-    })
+    response = generate(api, {"mode": "graph", "topic": "ignored focus", "graph_id": active_id})
     assert response.status_code == 200, response.text
-    prompt = chat.call_args.args[1]
+    prompts = [call.args[1] for call in chat.call_args_list]
+    combined = "\n".join(prompts)
     for term in ("设备甲", "注塑机", "生产设备", "成型设备", "subClassOf", "属于", "锁模力", "已有词"):
-        assert term in prompt
-    assert "ignored focus" not in prompt and "private value" not in prompt
+        assert term in combined
+    assert "ignored focus" not in combined and "private value" not in combined
+    assert all("Task: add" not in prompt for prompt in prompts)
     draft = response.json()
     assert draft["graph_id"] == active_id
-    assert draft["concepts"] == [{"label": "注塑机", "definition": "一种设备", "source": "graph", "children": []}]
+    assert draft["matched_count"] == draft["generated_count"] >= 1
+    assert "注塑机" in draft["turtle"]
     assert "新类别" not in draft["turtle"] and "已有词" not in draft["turtle"]
     assert api.get("/api/vocabulary/schemes").json() == []
 
@@ -176,26 +289,85 @@ def test_graph_only_filters_unmatched_and_existing_terms(graph_client):
 @pytest.mark.parametrize("topic", ["", "聚焦注塑工艺"])
 def test_hybrid_marks_sources_and_imports_into_original_graph(graph_client, topic):
     api, _, chat = graph_client
-    result = api.post("/api/vocabulary/generate", json={"mode": "hybrid", "topic": topic})
+    result = generate(api, {"mode": "hybrid", "topic": topic})
     assert result.status_code == 200, result.text
-    prompt = chat.call_args.args[1]
-    assert topic in prompt and "锁模力" in prompt
+    prompts = [call.args[1] for call in chat.call_args_list]
+    assert any(topic in prompt and "锁模力" in prompt for prompt in prompts)
     draft = result.json()
-    (root,) = draft["concepts"]
-    assert root["source"] == "ai"
-    assert root["children"][0]["source"] == "graph"
+    assert draft["matched_count"] >= 1 and draft["generated_count"] > draft["matched_count"]
+    assert "新类别" in draft["turtle"] and "注塑机" in draft["turtle"]
     response = api.post("/api/vocabulary/import", data={"text": draft["turtle"], "graph_id": draft["graph_id"]})
-    assert response.json()["nodes_added"] == 3
+    assert response.json()["nodes_added"] == draft["generated_count"] + 1
     assert api.get("/api/vocabulary/schemes").json()[0]["uri"] == draft["scheme_uri"]
+
+
+@pytest.mark.parametrize("size,expected", [("compact", 20), ("standard", 50), ("detailed", 100), ("full", 165)])
+def test_generation_batches_number_terms_and_cover_the_selected_set(graph_client, monkeypatch, size, expected):
+    from semantica.explorer.vocabulary_context import GraphTerms
+
+    api, _, chat = graph_client
+    terms = GraphTerms(existing={"old"})
+    terms.groups["types"].add("Equipment")
+    terms.groups["labels"].update({"equipment", "OLD", *(f"term-{i:03}" for i in range(164))})
+    monkeypatch.setattr("semantica.explorer.routes.vocabulary.collect_graph_terms", lambda session: terms)
+    sent = set()
+
+    def reply(settings, prompt, **kwargs):
+        targets = _section(prompt, "Targets")
+        if "Task: classify" in prompt:
+            assert 1 <= len(targets) <= 40
+            labels = [line.split("\t", 1)[1] for line in targets]
+            assert sent.isdisjoint(labels)
+            sent.update(labels)
+        elif "Task: define" in prompt:
+            assert 1 <= len(targets) <= 12
+        else:
+            raise AssertionError(prompt[:80])
+        return scripted_vocabulary_chat(settings, prompt, **kwargs)
+
+    chat.side_effect = reply
+    result = generate(api, {"mode": "graph", "size": size})
+    assert result.status_code == 200, result.text
+    draft = result.json()
+    assert draft["candidate_count"] == 165
+    assert draft["processed_count"] == len(sent) == expected
+    assert draft["generated_count"] == draft["matched_count"] == expected
+    assert chat.call_count > 1
+    assert api.get("/api/vocabulary/schemes").json() == []
+    if size == "full":
+        imported = api.post("/api/vocabulary/import", data={"text": draft["turtle"], "graph_id": draft["graph_id"]})
+        assert imported.json()["nodes_added"] == expected + 1
+
+
+def test_text_batches_skip_duplicates_and_reject_full_without_graph(graph_client):
+    api, _, chat = graph_client
+    url = "/api/vocabulary/generate"
+    assert api.post(url, json={"mode": "text", "topic": "Tools", "size": "full"}).status_code == 422
+    chat.assert_not_called()
+
+    def reply(settings, prompt, **kwargs):
+        if "Task: propose" in prompt:
+            labels = [f"tool-{i}" for i in list(range(20)) + list(range(15, 35))]
+            return json.dumps({"label": "Tools", "terms": [{"label": label, "parent": ""} for label in labels]})
+        ids = [line.split("\t", 1)[0] for line in _section(prompt, "Targets")]
+        return json.dumps({"definitions": [{"id": ident, "definition": "Example"} for ident in ids]})
+
+    chat.side_effect = reply
+    result = generate(api, {"mode": "text", "topic": "Tools", "size": "standard"})
+    assert result.status_code == 200, result.text
+    draft = result.json()
+    assert draft["generated_count"] == 35
+    assert draft["matched_count"] == 0 and draft["candidate_count"] == 35
+    assert any("tool-0" in call.args[1] for call in chat.call_args_list)
 
 
 def test_text_generation_does_not_collect_graph_context(graph_client, monkeypatch):
     api, _, chat = graph_client
     collect = MagicMock(side_effect=AssertionError("text-only must not read graph data"))
     monkeypatch.setattr("semantica.explorer.routes.vocabulary.collect_graph_terms", collect)
-    response = api.post("/api/vocabulary/generate", json={"mode": "text", "topic": "主题"})
+    response = generate(api, {"mode": "text", "topic": "主题"})
     assert response.status_code == 200
-    assert chat.call_args.args[1] == "主题"
+    assert any("主题" in call.args[1] for call in chat.call_args_list)
     assert response.json()["concepts"][-1]["source"] == "ai"
     collect.assert_not_called()
 
@@ -208,6 +380,7 @@ def test_graph_modes_reject_empty_or_changed_graph_before_sending_or_writing(gra
     assert stale.status_code == 409
     for mode in ("hybrid", "graph"):
         response = api.post("/api/vocabulary/generate", json={"mode": mode, "topic": "设备"})
+        assert response.status_code == 422
         assert response.json()["detail"] == "graph_empty"
     chat.assert_not_called()
     response = api.post("/api/vocabulary/import", data={"text": MINIMAL_TTL.decode(), "graph_id": old})
@@ -215,11 +388,14 @@ def test_graph_modes_reject_empty_or_changed_graph_before_sending_or_writing(gra
     assert api.get("/api/vocabulary/schemes").json() == []
 
 
-def test_hybrid_requires_graph_evidence(graph_client):
+def test_malformed_model_batches_keep_completed_graph_terms(graph_client):
     api, _, chat = graph_client
-    chat.return_value = '{"label":"A","concepts":[{"label":"Not in graph","definition":"Test"}]}'
-    response = api.post("/api/vocabulary/generate", json={"mode": "hybrid"})
-    assert response.json()["detail"] == "no_graph_match"
+    chat.side_effect = lambda *args, **kwargs: "not JSON"
+    response = generate(api, {"mode": "hybrid"})
+    assert response.status_code == 200, response.text
+    draft = response.json()
+    assert draft["matched_count"] >= 1 and draft["fallback_count"] >= 1
+    assert "注塑机" in draft["turtle"]
 
 
 def test_hybrid_prioritizes_focus_with_a_small_context_window(graph_client):
@@ -229,29 +405,68 @@ def test_hybrid_prioritizes_focus_with_a_small_context_window(graph_client):
         {"id": f"node-{i}", "type": "设备", "content": f"machine-{i:03d}"}
         for i in range(200)
     ], [])
-    chat.return_value = '{"label":"Machines","concepts":[{"label":"machine-199","definition":"Focused"}]}'
-    response = api.post("/api/vocabulary/generate", json={"mode": "hybrid", "topic": "machine-199"})
+    chat.side_effect = scripted_vocabulary_chat
+    response = generate(api, {"mode": "hybrid", "topic": "machine-199", "size": "compact"})
     assert response.status_code == 200, response.text
-    records = chat.call_args.args[1].split("Graph records:\n")[1]
-    assert "machine-199" in records and "machine-180" not in records
-    assert len(records.encode()) + chat.call_args.kwargs["max_tokens"] <= 1024 - 416
+    prompts = [call.args[1] for call in chat.call_args_list]
+    assert any("machine-199" in prompt for prompt in prompts)
+    assert all("machine-180" not in prompt for prompt in prompts)
+    for call in chat.call_args_list:
+        assert len(call.args[1].encode()) + call.kwargs["max_tokens"] <= 1024
 
 
 @pytest.mark.parametrize("reply", [
     "not JSON",
     '{"label":"Tools","concepts":[]}',
     '{"label":"Tools","concepts":[{"label":" ","definition":"Missing label"}]}',
-    '{"label":"Tools","concepts":[{"label":"A","definition":"x","children":[{"label":"a","definition":"y"}]}]}',
     RuntimeError("HTTP 500 private-key"),
 ])
 def test_generate_rejects_invalid_output_without_graph_writes(generation_client, monkeypatch, reply):
     generation_client.app.state.model_settings.update("llm", "http://model.test/v1", "example", "")
     chat = MagicMock(side_effect=reply) if isinstance(reply, Exception) else MagicMock(return_value=reply)
     monkeypatch.setattr("semantica.explorer.natural_reasoning.chat", chat)
-    response = generation_client.post("/api/vocabulary/generate", json={"topic": "Tools"})
+    response = generate(generation_client, {"topic": "Tools"})
     assert response.status_code == 502
     assert "private-key" not in response.text
     assert generation_client.get("/api/vocabulary/schemes").json() == []
+
+
+def test_failed_definition_batch_resumes_without_repeating_classification(graph_client, monkeypatch):
+    from semantica.explorer.vocabulary_context import GraphTerms
+
+    api, _, chat = graph_client
+    terms = GraphTerms()
+    terms.groups["labels"].update(f"term-{index:03d}" for index in range(15))
+    monkeypatch.setattr("semantica.explorer.routes.vocabulary.collect_graph_terms", lambda session: terms)
+    define_calls = {"count": 0}
+
+    def fail_second_definition(settings, prompt, **kwargs):
+        if "Task: define" in prompt:
+            define_calls["count"] += 1
+            if define_calls["count"] == 2:
+                raise RuntimeError("HTTP 500 stop")
+        return scripted_vocabulary_chat(settings, prompt, **kwargs)
+
+    chat.side_effect = fail_second_definition
+    started = api.post("/api/vocabulary/generate", json={"mode": "graph", "size": "compact"})
+    job_id = started.json()["job_id"]
+    for _ in range(500):
+        job = api.get(f"/api/vocabulary/jobs/{job_id}").json()
+        if job["status"] != "running":
+            break
+        time.sleep(0.01)
+    assert job["status"] == "failed" and job["generated_count"] == 12
+    classified = sum("Task: classify" in call.args[1] for call in chat.call_args_list)
+    chat.side_effect = scripted_vocabulary_chat
+    assert api.post(f"/api/vocabulary/jobs/{job_id}/resume").status_code == 200
+    for _ in range(500):
+        job = api.get(f"/api/vocabulary/jobs/{job_id}").json()
+        if job["status"] != "running":
+            break
+        time.sleep(0.01)
+    assert job["status"] == "complete", job
+    assert job["draft"]["generated_count"] == 15
+    assert sum("Task: classify" in call.args[1] for call in chat.call_args_list) == classified
 
 
 def test_list_schemes_returns_correct_shape():

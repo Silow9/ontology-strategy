@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from .model_settings import DEFAULT_CONTEXT_LENGTH, chat, llm_call_extras
+from . import vocabulary_diagnostics
 
 SYSTEM_PROMPT = """You convert a user's natural-language description into input for a forward-chaining rule engine.
 
@@ -198,6 +199,7 @@ def _extract_json(reply: str) -> dict[str, Any]:
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned.strip(), flags=re.IGNORECASE)
     start, end = cleaned.find("{"), cleaned.rfind("}")
     if start < 0 or end <= start:
+        vocabulary_diagnostics.note(reason="missing_closing_brace" if start >= 0 else "no_json_object")
         shown = reply.strip()[:200] or "模型没有返回正文，思考过程占满了输出长度"
         raise NaturalReasoningError(f"LLM reply is not JSON: {shown}")
     try:
@@ -260,6 +262,7 @@ def chat_json(
     reply = _chat_attempt(
         settings, prompt, max_tokens=max_tokens, system=system, timeout=_TIMEOUT, json_object=True
     )
+    vocabulary_diagnostics.note(stage="json", reply_chars=len(reply))
     return _extract_json(reply)
 
 

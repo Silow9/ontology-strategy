@@ -12,6 +12,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from . import vocabulary_diagnostics
+
 MODEL_KINDS = ("llm", "embedding", "rerank")
 _FIELDS = ("base_url", "model", "api_key")
 DEFAULT_CONTEXT_LENGTH = 262144
@@ -214,7 +216,14 @@ def _headers(settings: dict[str, str]) -> dict[str, str]:
 
 def _post(settings: dict[str, str], path: str, payload: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
     url = f"{validate_base_url(settings['base_url'])}/{path}"
+    attempt = vocabulary_diagnostics.start_attempt(payload)
     response = httpx.post(url, json=payload, headers=_headers(settings), timeout=timeout or REQUEST_TIMEOUT)
+    if attempt is not None:
+        attempt["status"] = response.status_code
+        if response.status_code >= 400:
+            vocabulary_diagnostics.note_http_error(attempt, response.text)
+        else:
+            vocabulary_diagnostics.note(stage="response")
     if response.status_code >= 400:
         raise RuntimeError(f"{url} returned HTTP {response.status_code}: {response.text[:300]}")
     return response.json()
@@ -245,7 +254,9 @@ def chat(
     if extra:
         payload.update(extra)
     body = _post(settings, "chat/completions", payload, timeout=timeout)
-    return _message_text(body["choices"][0]["message"])
+    text = _message_text(body["choices"][0]["message"])
+    vocabulary_diagnostics.note_completion(body)
+    return text
 
 
 def embed(settings: dict[str, str], texts: list[str]) -> list[list[float]]:

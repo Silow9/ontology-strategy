@@ -43,7 +43,7 @@ class GraphTerms:
     existing: set[str] = field(default_factory=set)
     links: set[tuple[str, str, str]] = field(default_factory=set)
 
-    def prompt(self, focus: str, byte_limit: int) -> tuple[str, set[str]]:
+    def candidates(self, focus: str) -> dict[str, tuple[str, str]]:
         """Interleave categories so a long list of instances cannot crowd out schema."""
         focus = focus.casefold()
         blocked = {label.casefold() for label in self.existing}
@@ -53,24 +53,41 @@ class GraphTerms:
                 (label for label in labels if label and label.casefold() not in blocked),
                 key=lambda label: (label.casefold() not in focus, label),
             )
-            groups.append([(category, label) for label in ranked[:150]])
-        groups.append([("existing", label) for label in sorted(self.existing)[:80]])
-        groups.append([("link", link) for link in sorted(self.links)[:80]])
-
-        lines = []
-        allowed = set()
+            groups.append([(category, label) for label in ranked])
+        candidates = {}
         for row in zip_longest(*groups):
             for item in row:
-                if item is None:
-                    continue
-                line = json.dumps(item, ensure_ascii=False)
-                size = len(line.encode("utf-8")) + 1
-                if size > byte_limit:
-                    continue
-                lines.append(line)
-                byte_limit -= size
-                if item[0] in self.groups:
-                    allowed.add(item[1].casefold())
+                if item is not None:
+                    candidates.setdefault(item[1].casefold(), item)
+        return candidates
+
+    def prompt(
+        self, pending: dict[str, tuple[str, str]], byte_limit: int, batch_size: int,
+    ) -> tuple[str, set[str]]:
+        """Spend the batch budget on new terms first, then related context."""
+        lines = []
+        allowed = set()
+
+        def append(item: tuple) -> bool:
+            nonlocal byte_limit
+            line = json.dumps(item, ensure_ascii=False)
+            size = len(line.encode("utf-8")) + 1
+            if size > byte_limit:
+                return False
+            lines.append(line)
+            byte_limit -= size
+            return True
+
+        for key, item in pending.items():
+            if append(item):
+                allowed.add(key)
+                if len(allowed) == batch_size:
+                    break
+        for label in sorted(self.existing)[:80]:
+            append(("existing", label))
+        for link in sorted(self.links):
+            if link[0].casefold() in allowed or link[2].casefold() in allowed:
+                append(("link", link))
         return "\n".join(lines), allowed
 
 

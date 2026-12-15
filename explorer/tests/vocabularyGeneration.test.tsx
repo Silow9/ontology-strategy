@@ -23,8 +23,24 @@ setLocale('zh');
 const originalFetch = globalThis.fetch;
 test.afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
   globalThis.fetch = originalFetch;
 });
+
+function runningJob(id = 'job-1') {
+  return {
+    job_id: id, status: 'running', stage: 'select', percent: 0, candidate_count: 0, generated_count: 0,
+    batch: 0, batch_total: 0, retries: 0, fallback_count: 0, error: null, draft: null,
+  };
+}
+
+function completedJob(draft, id = 'job-1') {
+  return {
+    ...runningJob(id), status: 'complete', stage: 'complete', percent: 100,
+    candidate_count: draft.candidate_count ?? 0, generated_count: draft.generated_count ?? 0,
+    fallback_count: draft.fallback_count ?? 0, draft,
+  };
+}
 
 function openGenerator() {
   const client = new QueryClient({
@@ -53,13 +69,17 @@ test('the preview is read-only until confirmed, then selects the newly imported 
     requests.push(String(url));
     if (url === '/api/vocabulary/schemes') return Response.json(schemes);
     if (url === '/api/vocabulary/generate') {
-      assert.deepEqual(JSON.parse(String(init?.body)), { mode: 'text', topic: '设备' });
-      return Response.json({
+      assert.deepEqual(JSON.parse(String(init?.body)), { mode: 'text', size: 'standard', topic: '设备' });
+      return Response.json(runningJob());
+    }
+    if (url === '/api/vocabulary/jobs/job-1') {
+      return Response.json(completedJob({
         label: '生产设备', scheme_uri: 'urn:new', model: 'example', turtle: 'draft content',
-        concepts: [{ label: '机床', definition: '加工工件的设备', children: [
-          { label: '车床', definition: '用于车削的机床', children: [] },
+        generated_count: 2, matched_count: 0, candidate_count: 0, processed_count: 0, graph_id: null,
+        concepts: [{ label: '机床', definition: '加工工件的设备', source: 'ai', children: [
+          { label: '车床', definition: '用于车削的机床', source: 'ai', children: [] },
         ] }],
-      });
+      }));
     }
     if (url === '/api/vocabulary/import') {
       imports.push((init?.body as FormData).get('file') as File);
@@ -70,6 +90,9 @@ test('the preview is read-only until confirmed, then selects the newly imported 
   };
   const view = generateFromText();
   assert.ok(await view.findByText('用于车削的机床'));
+  assert.ok(view.getByText('共生成 2 个词条（含子级）'));
+  assert.ok(view.getByText(/未达到目标下限 30 个/));
+  assert.equal(view.queryByText(/候选覆盖率/), null);
   assert.equal(imports.length, 0);
   fireEvent.click(view.getByRole('button', { name: '导入当前图谱' }));
   assert.ok(await view.findByText('已导入「生产设备」'));
@@ -98,12 +121,17 @@ test('graph + text is the default; mode changes discard previews and graph-only 
     if (url === '/api/vocabulary/generate') {
       const body = JSON.parse(String(init?.body));
       requests.push(body);
-      return Response.json({
+      return Response.json(runningJob());
+    }
+    if (url === '/api/vocabulary/jobs/job-1') {
+      const body = requests.at(-1) as { mode: string };
+      return Response.json(completedJob({
         graph_id: 'g1', label: '生产', scheme_uri: 'urn:new', model: 'example', turtle: 'draft',
+        generated_count: body.mode === 'graph' ? 1 : 2, matched_count: 1, candidate_count: 8, processed_count: 8,
         concepts: [{ label: '设备', source: 'graph', definition: '生产设备', children: body.mode === 'graph' ? [] : [
           { label: '注塑机', source: 'ai', definition: '用于注塑的设备', children: [] },
         ] }],
-      });
+      }));
     }
     if (url === '/api/vocabulary/import') {
       importedGraph = (init?.body as FormData).get('graph_id');
@@ -117,6 +145,7 @@ test('graph + text is the default; mode changes discard previews and graph-only 
   const generate = () => fireEvent.click(view.getByRole('button', { name: '生成草稿' }));
   generate();
   assert.ok(await view.findByText('AI 补充'));
+  assert.ok(view.getByText('图谱候选覆盖率 12.5% · 匹配 1 / 8 个候选术语'));
   assert.ok(view.getByText('图谱原词'));
   fireEvent.change(view.getByLabelText('补充要求（可选）'), { target: { value: '聚焦设备' } });
   assert.equal(view.queryByText('导入当前图谱'), null);
@@ -129,13 +158,67 @@ test('graph + text is the default; mode changes discard previews and graph-only 
   await view.findByText('图谱原词');
   assert.equal(view.queryByText('AI 补充'), null);
   assert.deepEqual(requests, [
-    { mode: 'hybrid', graph_id: 'g1', topic: '' },
-    { mode: 'hybrid', graph_id: 'g1', topic: '聚焦设备' },
-    { mode: 'graph', graph_id: 'g1' },
+    { mode: 'hybrid', size: 'standard', graph_id: 'g1', topic: '' },
+    { mode: 'hybrid', size: 'standard', graph_id: 'g1', topic: '聚焦设备' },
+    { mode: 'graph', size: 'standard', graph_id: 'g1' },
   ]);
   fireEvent.click(view.getByRole('button', { name: '导入当前图谱' }));
   await view.findByText('已导入「生产」');
   assert.equal(importedGraph, 'g1');
+});
+
+test('a running job shows batch progress without discarding earlier batches', async () => {
+  globalThis.fetch = async url => {
+    if (url === '/api/graphs') return Response.json({ active_id: 'g1', graphs: [{ id: 'g1', name: '设备图' }] });
+    if (url === '/api/vocabulary/generate') return Response.json(runningJob());
+    if (url === '/api/vocabulary/jobs/job-1') {
+      return Response.json({
+        ...runningJob(), stage: 'define', percent: 62, candidate_count: 159,
+        generated_count: 98, batch: 7, batch_total: 11, retries: 3,
+      });
+    }
+    return Response.json([]);
+  };
+  const view = openGenerator();
+  await view.findByText('当前图谱：设备图');
+  fireEvent.click(view.getByRole('button', { name: '生成草稿' }));
+  assert.ok(await view.findByText(/正在生成词表… 62%/));
+  assert.match(view.getByText(/候选术语 159 个/).textContent ?? '', /第 7 \/ 11 批/);
+  assert.ok(view.getByText(/待重试 3 个/));
+  assert.ok(view.getByText('正在生成术语定义'));
+  assert.ok(view.getByRole('button', { name: '正在生成…' }).hasAttribute('disabled'));
+});
+
+test('size selection resets the draft and full coverage is scoped to graph modes', async () => {
+  const sizes: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    if (url === '/api/graphs') return Response.json({ active_id: 'g1', graphs: [{ id: 'g1', name: '设备图' }] });
+    if (url === '/api/vocabulary/generate') {
+      sizes.push(JSON.parse(String(init?.body)).size);
+      return Response.json(runningJob());
+    }
+    if (url === '/api/vocabulary/jobs/job-1') {
+      return Response.json(completedJob({
+        graph_id: 'g1', label: '设备', model: 'example', scheme_uri: 'urn:one', turtle: 'draft',
+        generated_count: 1, matched_count: 1, candidate_count: 810, processed_count: 800,
+        concepts: [{ label: '设备', definition: '生产设备', children: [], source: 'graph' }],
+      }));
+    }
+    return Response.json([]);
+  };
+  const view = openGenerator();
+  await view.findByText('当前图谱：设备图');
+  for (const name of [/精简/, /详细/, /全量/]) {
+    fireEvent.click(view.getByRole('radio', { name }));
+    assert.equal(view.queryByText('导入当前图谱'), null);
+    fireEvent.click(view.getByRole('button', { name: '生成草稿' }));
+    await view.findByText('导入当前图谱');
+  }
+  assert.deepEqual(sizes, ['compact', 'detailed', 'full']);
+  assert.ok(view.getByText(/还有 10 个候选术语未处理/));
+  fireEvent.click(view.getByRole('radio', { name: '仅文本描述' }));
+  assert.equal(view.queryByRole('radio', { name: /全量/ }), null);
+  assert.ok((view.getByRole('radio', { name: /标准/ }) as HTMLInputElement).checked);
 });
 
 test('a switch during review refreshes the graph name and blocks a stale draft', async () => {
@@ -144,11 +227,13 @@ test('a switch during review refreshes the graph name and blocks a stale draft',
     if (url === '/api/graphs') {
       return Response.json({ active_id: active, graphs: [{ id: active, name: active }] });
     }
-    if (url === '/api/vocabulary/generate') {
-      return Response.json({
+    if (url === '/api/vocabulary/generate') return Response.json(runningJob());
+    if (url === '/api/vocabulary/jobs/job-1') {
+      return Response.json(completedJob({
         graph_id: 'first', label: '设备', model: 'example', scheme_uri: 'urn:one', turtle: 'draft',
+        generated_count: 1, matched_count: 1, candidate_count: 1, processed_count: 1,
         concepts: [{ label: '设备', definition: '生产设备', children: [], source: 'graph' }],
-      });
+      }));
     }
     if (url === '/api/vocabulary/import') {
       active = 'second';

@@ -130,3 +130,7 @@ demo_out/
 
 # Worktrees
 .worktrees/
+
+# Vendored upstream checkouts (nested repos, not part of this project)
+/cube-master/
+/ragflow/

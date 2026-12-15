@@ -4,9 +4,11 @@ import { GRAPH_LIBRARY_QUERY_KEY } from '../GraphWorkspace/graphLibrary';
 import type { VocabularyScheme, ConceptNode, ImportResponse } from './types';
 
 export type GenerationMode = 'graph' | 'text' | 'hybrid';
+export type GenerationSize = 'compact' | 'standard' | 'detailed' | 'full';
 
 interface GenerationRequest {
   mode: GenerationMode;
+  size: GenerationSize;
   topic?: string;
   graph_id?: string;
 }
@@ -21,15 +23,55 @@ export interface DraftConcept {
 export interface VocabularyDraft {
   label: string;
   graph_id: string | null;
+  candidate_count: number;
+  processed_count: number;
+  matched_count: number;
+  generated_count: number;
+  fallback_count?: number;
   concepts: DraftConcept[];
   scheme_uri: string;
   turtle: string;
   model: string;
 }
 
+export interface VocabularyJob {
+  job_id: string;
+  status: 'running' | 'complete' | 'failed' | 'paused';
+  stage: 'select' | 'classify' | 'define' | 'add' | 'assemble' | 'complete';
+  percent: number;
+  candidate_count: number;
+  generated_count: number;
+  batch: number;
+  batch_total: number;
+  retries: number;
+  fallback_count: number;
+  error: string | null;
+  draft: VocabularyDraft | null;
+}
+
+export const VOCABULARY_JOB_STORAGE_KEY = 'semantica.vocabulary-job';
+
+export function useVocabularyJob(jobId: string | null) {
+  return useQuery({
+    queryKey: ['vocabulary-job', jobId],
+    queryFn: async (): Promise<VocabularyJob> => {
+      const response = await fetch(`/api/vocabulary/jobs/${jobId}`);
+      const data = await response.json();
+      if (response.status === 404) {
+        window.sessionStorage.removeItem(VOCABULARY_JOB_STORAGE_KEY);
+        throw new Error('vocabulary_job_not_found');
+      }
+      if (!response.ok) throw new Error(data.detail);
+      return data;
+    },
+    enabled: !!jobId,
+    refetchInterval: query => query.state.data?.status === 'running' ? 800 : false,
+  });
+}
+
 export function useGenerateVocabulary() {
   return useMutation({
-    mutationFn: async (request: GenerationRequest): Promise<VocabularyDraft> => {
+    mutationFn: async (request: GenerationRequest): Promise<VocabularyJob> => {
       const response = await fetch('/api/vocabulary/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -37,6 +79,7 @@ export function useGenerateVocabulary() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail);
+      window.sessionStorage.setItem(VOCABULARY_JOB_STORAGE_KEY, data.job_id);
       return data;
     },
   });
@@ -82,6 +125,21 @@ export const useConceptHierarchy = (schemeUri: string | undefined) => {
     enabled: !!schemeUri, 
   });
 };
+
+export function useResumeVocabularyJob() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (jobId: string): Promise<VocabularyJob> => {
+      const response = await fetch(`/api/vocabulary/jobs/${jobId}/resume`, { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail);
+      return data;
+    },
+    onSuccess: job => {
+      queryClient.setQueryData(['vocabulary-job', job.job_id], job);
+    },
+  });
+}
 
 export const useImportVocabulary = (graphId?: string | null) => {
   const queryClient = useQueryClient();

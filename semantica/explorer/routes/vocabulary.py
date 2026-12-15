@@ -7,18 +7,17 @@ from collections import defaultdict
 from contextlib import nullcontext
 from typing import Dict, List, Optional
 
-import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 
 from ..dependencies import get_session
 from ..graph_library import GraphLibraryError
 from ..model_settings import ModelSettingsStore
-from ..natural_reasoning import NaturalReasoningError
 from ..schemas import ConceptNode, ConceptSummary, VocabularyImportResponse, VocabularyScheme
 from ..session import GraphSession
 from ..utils.rdf_parser import parse_skos_file
 from ..vocabulary_context import collect_graph_terms
-from ..vocabulary_generation import VocabularyDraft, VocabularyInputError, VocabularyPrompt, generate_vocabulary
+from ..vocabulary_generation import VocabularyInputError, VocabularyPrompt
+from ..vocabulary_jobs import VocabularyJobView, get_vocabulary_job, resume_vocabulary_job, start_vocabulary_job
 from .model_settings import get_model_settings
 
 router = APIRouter(prefix="/api/vocabulary", tags=["Vocabulary"])
@@ -188,7 +187,7 @@ def _pin_graph(request: Request, graph_id: str | None):
     return nullcontext()  # A standalone session has no graph switcher.
 
 
-@router.post("/generate", response_model=VocabularyDraft)
+@router.post("/generate", response_model=VocabularyJobView, status_code=202)
 async def preview_vocabulary(
     request: Request,
     body: VocabularyPrompt,
@@ -198,28 +197,46 @@ async def preview_vocabulary(
     settings = models.resolved("llm")
     if not settings["model"] or not settings["base_url"]:
         raise HTTPException(status_code=409, detail="llm_not_configured")
+    if body.mode != "graph" and len(body.topic.encode("utf-8")) + 512 > int(settings["context_length"]):
+        raise HTTPException(status_code=422, detail="topic_too_long")
 
-    def preview() -> VocabularyDraft:
+    def prepare():
         if body.mode == "text":
-            return generate_vocabulary(settings, body)
+            return None, None
         with _pin_graph(request, body.graph_id) as active:
             terms = collect_graph_terms(session)
-        draft = generate_vocabulary(settings, body, terms)
-        draft.graph_id = active["id"] if active else None
-        return draft
+            graph_id = active["id"] if active else None
+        focus = "" if body.mode == "graph" else body.topic
+        if not terms.candidates(focus):
+            raise VocabularyInputError("graph_empty")
+        return terms, graph_id
 
     try:
-        return await asyncio.to_thread(preview)
+        terms, graph_id = await asyncio.to_thread(prepare)
     except GraphLibraryError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     except VocabularyInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except httpx.TimeoutException as exc:
-        raise HTTPException(status_code=504, detail="llm_timeout") from exc
-    except (NaturalReasoningError, ValueError, KeyError, TypeError, IndexError, RecursionError) as exc:
-        raise HTTPException(status_code=502, detail="invalid_vocabulary") from exc
-    except (httpx.HTTPError, RuntimeError) as exc:
-        raise HTTPException(status_code=502, detail="llm_unavailable") from exc
+    return start_vocabulary_job(settings, body, terms, graph_id)
+
+
+@router.get("/jobs/{job_id}", response_model=VocabularyJobView)
+async def read_vocabulary_job(job_id: str):
+    try:
+        return get_vocabulary_job(job_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="vocabulary_job_not_found") from exc
+
+
+@router.post("/jobs/{job_id}/resume", response_model=VocabularyJobView)
+async def resume_vocabulary(job_id: str, models: ModelSettingsStore = Depends(get_model_settings)):
+    settings = models.resolved("llm")
+    if not settings["model"] or not settings["base_url"]:
+        raise HTTPException(status_code=409, detail="llm_not_configured")
+    try:
+        return resume_vocabulary_job(job_id, settings)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="vocabulary_job_not_found") from exc
 
 
 @router.post("/import", response_model=VocabularyImportResponse)
