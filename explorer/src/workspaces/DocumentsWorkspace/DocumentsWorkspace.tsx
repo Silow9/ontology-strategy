@@ -282,9 +282,12 @@ export function DocumentsWorkspace() {
   const [newLibraryName, setNewLibraryName] = useState("");
   const [screen, setScreen] = useState<"gallery" | "guide" | "library">("gallery");
   const [namingLibrary, setNamingLibrary] = useState(false);
+  const [creatingLibrary, setCreatingLibrary] = useState(false);
   const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
   const libraryMenuRef = useRef<HTMLDivElement>(null);
   const [editingLibrary, setEditingLibrary] = useState<DocumentLibrary | null>(null);
+  const [libraryPendingDelete, setLibraryPendingDelete] = useState<DocumentLibrary | null>(null);
+  const [deletingLibrary, setDeletingLibrary] = useState(false);
   const [editingLibraryName, setEditingLibraryName] = useState("");
   const [editingLibraryDescription, setEditingLibraryDescription] = useState("");
 
@@ -447,24 +450,38 @@ export function DocumentsWorkspace() {
     await loadLibraries();
   }
 
-  async function handleCreateLibrary(event: FormEvent) {
-    event.preventDefault();
-    const name = newLibraryName.trim();
-    if (!name) return;
-    setError(null);
-    const response = await fetch("/api/document-libraries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    if (!response.ok) {
-      setError(await readError(response));
-      return;
-    }
-    setNewLibraryName("");
+  function closeCreateLibrary() {
+    if (creatingLibrary) return;
     setNamingLibrary(false);
-    setPending([]);
-    await loadLibraries();
+    setNewLibraryName("");
+  }
+
+  async function handleCreateLibrary(loadNow: boolean) {
+    const name = newLibraryName.trim();
+    if (!name || creatingLibrary) return;
+    setCreatingLibrary(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/document-libraries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (!response.ok) {
+        setError(await readError(response));
+        return;
+      }
+      const created = await response.json() as DocumentLibrary;
+      setNewLibraryName("");
+      setNamingLibrary(false);
+      setPending([]);
+      await loadLibraries();
+      if (loadNow) await openLibrary(created.id);
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : "Request failed");
+    } finally {
+      setCreatingLibrary(false);
+    }
   }
 
   function closeLibraryEditor() {
@@ -492,20 +509,40 @@ export function DocumentsWorkspace() {
     await loadLibraries();
   }
 
-  async function handleDeleteLibrary(library: DocumentLibrary) {
-    if (!window.confirm(t("docs.libraryDeleteConfirm", { name: library.name }))) return;
-    setError(null);
-    const response = await fetch(`/api/document-libraries/${library.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      setError(await readError(response));
-      return;
-    }
-    if (editingLibrary?.id === library.id) closeLibraryEditor();
+  function requestDeleteLibrary(library: DocumentLibrary) {
     setLibraryMenuOpen(false);
-    setScreen("gallery");
-    setPending([]);
-    setSelectedId(null);
-    await loadLibraries();
+    setError(null);
+    setLibraryPendingDelete(library);
+  }
+
+  function closeDeleteLibrary() {
+    if (deletingLibrary) return;
+    setLibraryPendingDelete(null);
+  }
+
+  async function confirmDeleteLibrary() {
+    const library = libraryPendingDelete;
+    if (!library || deletingLibrary) return;
+    setDeletingLibrary(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/document-libraries/${library.id}`, { method: "DELETE" });
+      if (!response.ok) {
+        setError(await readError(response));
+        return;
+      }
+      if (editingLibrary?.id === library.id) closeLibraryEditor();
+      setLibraryPendingDelete(null);
+      setLibraryMenuOpen(false);
+      setScreen("gallery");
+      setPending([]);
+      setSelectedId(null);
+      await loadLibraries();
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : "Request failed");
+    } finally {
+      setDeletingLibrary(false);
+    }
   }
 
   function runLibraryAction(action: LibraryAction, library: DocumentLibrary) {
@@ -517,7 +554,7 @@ export function DocumentsWorkspace() {
         setEditingLibraryName(library.name);
         setEditingLibraryDescription(library.description ?? "");
       },
-      delete: () => { void handleDeleteLibrary(library); },
+      delete: () => { requestDeleteLibrary(library); },
     };
     actions[action]();
   }
@@ -617,6 +654,78 @@ export function DocumentsWorkspace() {
       </form>
     </FileListDialog>
   ) : null;
+  const createLibraryDialog = namingLibrary ? (
+    <FileListDialog title={t("docs.createLibrary")} closeLabel={t("docs.close")} onClose={closeCreateLibrary}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div>
+          <label className="ws-label" htmlFor="library-create-name">{t("docs.libraryName")}</label>
+          <input
+            id="library-create-name"
+            autoFocus
+            value={newLibraryName}
+            onChange={(event) => setNewLibraryName(event.target.value)}
+            placeholder={t("docs.libraryNew")}
+            maxLength={80}
+            disabled={creatingLibrary}
+            style={fieldStyle}
+          />
+        </div>
+        <div className="ws-body" style={{ fontSize: 12 }}>{t("docs.libraryLoadPrompt")}</div>
+        {error ? <div style={{ color: "var(--ws-red)", fontSize: 12 }}>{error}</div> : null}
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            type="button"
+            className="ws-btn ws-btn--primary"
+            disabled={!newLibraryName.trim() || creatingLibrary}
+            onClick={() => void handleCreateLibrary(true)}
+            style={{ flex: 1, justifyContent: "center" }}
+          >
+            {t("docs.libraryLoadNow")}
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn--ghost"
+            disabled={!newLibraryName.trim() || creatingLibrary}
+            onClick={() => void handleCreateLibrary(false)}
+            style={{ flex: 1, justifyContent: "center" }}
+          >
+            {t("docs.libraryLoadLater")}
+          </button>
+        </div>
+      </div>
+    </FileListDialog>
+  ) : null;
+  const deleteLibraryDialog = libraryPendingDelete ? (
+    <FileListDialog title={t("docs.libraryDeleteTitle")} closeLabel={t("docs.close")} onClose={closeDeleteLibrary}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="ws-body" style={{ fontSize: 13, lineHeight: 1.5 }}>
+          {t("docs.libraryDeleteConfirm", { name: libraryPendingDelete.name })}
+        </div>
+        {error ? <div style={{ color: "var(--ws-red)", fontSize: 12 }}>{error}</div> : null}
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            type="button"
+            className="ws-btn ws-btn--primary"
+            disabled={deletingLibrary}
+            onClick={() => void confirmDeleteLibrary()}
+            style={{ flex: 1, justifyContent: "center" }}
+          >
+            {deletingLibrary ? <Loader2 size={14} className="ws-spin" /> : null}
+            {t("docs.libraryDeleteConfirmAction")}
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn--ghost"
+            disabled={deletingLibrary}
+            onClick={closeDeleteLibrary}
+            style={{ flex: 1, justifyContent: "center" }}
+          >
+            {t("docs.cancel")}
+          </button>
+        </div>
+      </div>
+    </FileListDialog>
+  ) : null;
   const parsedCount = documents.filter((document) => document.status === "done").length;
 
   const listDialogs = {
@@ -673,33 +782,12 @@ export function DocumentsWorkspace() {
         ) : null}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 14 }}>
           <section className="ws-card" style={{ padding: 16, minHeight: 168, display: "flex", flexDirection: "column", gap: 10 }}>
-            {namingLibrary ? (
-              <form onSubmit={(event) => void handleCreateLibrary(event)} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <input
-                  autoFocus
-                  value={newLibraryName}
-                  onChange={(event) => setNewLibraryName(event.target.value)}
-                  placeholder={t("docs.libraryNew")}
-                  maxLength={80}
-                  style={fieldStyle}
-                />
-                <button type="submit" className="ws-btn ws-btn--primary" disabled={!newLibraryName.trim()} style={{ justifyContent: "center" }}>
-                  {t("docs.libraryCreate")}
-                </button>
-                <button type="button" className="ws-btn ws-btn--ghost" onClick={() => { setNamingLibrary(false); setNewLibraryName(""); }} style={{ justifyContent: "center" }}>
-                  {t("docs.close")}
-                </button>
-              </form>
-            ) : (
-              <>
-                <button type="button" className="ws-btn ws-btn--primary" onClick={() => setNamingLibrary(true)} style={{ justifyContent: "center" }}>
-                  {t("docs.createLibrary")}
-                </button>
-                <button type="button" className="ws-btn ws-btn--ghost" onClick={() => setScreen("guide")} style={{ justifyContent: "center" }}>
-                  {t("docs.viewGuide")}
-                </button>
-              </>
-            )}
+            <button type="button" className="ws-btn ws-btn--primary" onClick={() => { setError(null); setNamingLibrary(true); }} style={{ justifyContent: "center" }}>
+              {t("docs.createLibrary")}
+            </button>
+            <button type="button" className="ws-btn ws-btn--ghost" onClick={() => setScreen("guide")} style={{ justifyContent: "center" }}>
+              {t("docs.viewGuide")}
+            </button>
           </section>
           {libraries.map((library) => (
             <LibraryCard
@@ -711,6 +799,8 @@ export function DocumentsWorkspace() {
           ))}
         </div>
         {libraryEditor}
+        {createLibraryDialog}
+        {deleteLibraryDialog}
       </div>
     );
   }
@@ -910,6 +1000,7 @@ export function DocumentsWorkspace() {
         </FileListDialog>
       ) : null}
       {libraryEditor}
+      {deleteLibraryDialog}
     </div>
   );
 }

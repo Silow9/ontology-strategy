@@ -133,6 +133,16 @@ test("library cards expose edit, delete, and the modification time", async () =>
   assert.equal(calls.some((call) => call.url.includes("/activate")), false);
 
   fireEvent.click(view.getByRole("button", { name: "删除" }));
+  assert.ok(view.getByRole("dialog", { name: "删除集成库" }));
+  assert.ok(view.getByText("确定删除集成库「采购库」吗？其中的文件会一并移除。"));
+  fireEvent.click(view.getByRole("button", { name: "取消" }));
+  await waitFor(() => {
+    assert.equal(view.queryByRole("dialog"), null);
+  });
+  assert.equal(calls.some((call) => call.method === "DELETE"), false);
+
+  fireEvent.click(view.getByRole("button", { name: "删除" }));
+  fireEvent.click(view.getByRole("button", { name: "确认删除" }));
   await waitFor(() => {
     assert.ok(calls.some((call) => call.method === "DELETE" && call.url.includes(libraryId)));
   });
@@ -285,10 +295,83 @@ test("detail page menu edits and deletes the open library", async () => {
 
   fireEvent.click(view.getByRole("button", { name: "集成库操作" }));
   fireEvent.click(view.getByRole("menuitem", { name: "删除" }));
+  assert.ok(view.getByRole("dialog", { name: "删除集成库" }));
+  fireEvent.click(view.getByRole("button", { name: "确认删除" }));
   await waitFor(() => {
     assert.ok(calls.some((call) => call.method === "DELETE" && call.url.includes(libraryId)));
   });
   await waitFor(() => {
     assert.equal(view.queryByRole("button", { name: "返回集成库" }), null);
   });
+});
+
+test("creating a library stays on the gallery for later and opens the library for right now", async () => {
+  let createdCount = 0;
+  const fetchMock = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? init.body : undefined;
+    calls.push({ method, url, body });
+    if (url.includes("/activate") && method === "POST") {
+      const id = url.split("/api/document-libraries/")[1]?.split("/")[0] ?? "";
+      libraries.active_id = id;
+      const library = libraries.libraries.find((item) => item.id === id);
+      return json(library ?? { detail: "missing" }, library ? 200 : 404);
+    }
+    if (url.includes("/api/document-libraries") && method === "POST") {
+      createdCount += 1;
+      const payload = JSON.parse(body ?? "{}") as { name: string };
+      const created = {
+        id: createdCount === 1 ? "b".repeat(32) : "c".repeat(32),
+        name: payload.name,
+        graph_id: null,
+        graph_name: null,
+        document_count: 0,
+        active: true,
+        description: "",
+        created_at: "2026-11-21T08:00:00.000Z",
+        updated_at: "2026-11-21T08:00:00.000Z",
+      };
+      libraries.libraries.push(created);
+      libraries.active_id = created.id;
+      return json(created);
+    }
+    if (url.includes("/api/document-libraries")) return json(libraries);
+    if (url.includes("/api/documents/build-options")) {
+      return json({ methods: [{ id: "pattern", available: true }], default: "pattern" });
+    }
+    if (url.includes("/api/documents/build-status")) {
+      return json({ active: false, document_id: null, steps: [] });
+    }
+    if (url.includes("/api/documents")) return json({ documents: [] });
+    return json({ detail: "missing" }, 404);
+  };
+  window.fetch = fetchMock;
+  globalThis.fetch = fetchMock;
+
+  const view = render(<DocumentsWorkspace />);
+  fireEvent.click(await view.findByRole("button", { name: "创建新的集成库" }));
+  assert.ok(view.getByRole("dialog", { name: "创建新的集成库" }));
+  assert.ok(view.getByText("是否现在载入文件？"));
+  const later = view.getByRole("button", { name: "稍后" }) as HTMLButtonElement;
+  const now = view.getByRole("button", { name: "现在载入" }) as HTMLButtonElement;
+  assert.equal(later.disabled, true);
+  assert.equal(now.disabled, true);
+
+  fireEvent.change(view.getByLabelText("名称"), { target: { value: "采购库" } });
+  fireEvent.click(view.getByRole("button", { name: "稍后" }));
+  await waitFor(() => {
+    assert.ok(calls.some((call) => call.method === "POST" && call.body?.includes("采购库")));
+  });
+  await waitFor(() => {
+    assert.equal(view.queryByRole("dialog"), null);
+  });
+  assert.ok(view.getByText("采购库"));
+  assert.equal(view.queryByRole("button", { name: "返回集成库" }), null);
+
+  fireEvent.click(view.getByRole("button", { name: "创建新的集成库" }));
+  fireEvent.change(view.getByLabelText("名称"), { target: { value: "销售库" } });
+  fireEvent.click(view.getByRole("button", { name: "现在载入" }));
+  assert.ok(await view.findByRole("button", { name: "返回集成库" }));
+  assert.ok(view.getByRole("heading", { name: "销售库" }));
 });
