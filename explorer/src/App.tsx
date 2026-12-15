@@ -1,17 +1,9 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   ArrowRight,
   BrainCircuit,
-  Cpu,
-  Database,
-  FileSearch,
-  GitBranchPlus,
-  GitMerge,
   Network,
-  Scale,
-  Settings2,
-  type LucideIcon,
 } from 'lucide-react';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ExploreWorkspaceTabs, type ExploreView } from './ExploreWorkspaceTabs';
@@ -20,6 +12,17 @@ import { hasOntologyUrlState } from './workspaces/OntologyWorkspace/ontologyUrlS
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/messages';
 import { LandingSky, LandingStarMap } from './LandingStarMap';
+import {
+  DataEnrichIcon,
+  DecisionsIcon,
+  ExploreGraphIcon,
+  GovernanceIcon,
+  LocaleIcon,
+  ModelsIcon,
+  OntologyHubIcon,
+  ReasoningIcon,
+  type NavIconProps,
+} from './NavIcons';
 
 const DecisionWorkspace = lazy(() => import('./workspaces/DecisionWorkspace/DecisionWorkspace').then((module) => ({ default: module.DecisionWorkspace })));
 const DocumentsWorkspace = lazy(() => import('./workspaces/DocumentsWorkspace/DocumentsWorkspace').then((module) => ({ default: module.DocumentsWorkspace })));
@@ -55,7 +58,8 @@ type NavItem = {
   id: WorkspaceId;
   labelKey: MessageKey;
   hintKey: MessageKey;
-  icon: LucideIcon;
+  icon: ComponentType<NavIconProps>;
+  tone: string;
 };
 
 type LandingMetric = {
@@ -78,13 +82,13 @@ type ConnectionStatus = 'checking' | 'online' | 'offline';
 const queryClient = new QueryClient();
 
 const navItems: NavItem[] = [
-  { id: 'explore', labelKey: 'nav.explore', hintKey: 'nav.exploreHint', icon: Database },
-  { id: 'analyze', labelKey: 'nav.analyze', hintKey: 'nav.analyzeHint', icon: FileSearch },
-  { id: 'decisions', labelKey: 'nav.decisions', hintKey: 'nav.decisionsHint', icon: Scale },
-  { id: 'enrich', labelKey: 'nav.enrich', hintKey: 'nav.enrichHint', icon: GitBranchPlus },
-  { id: 'manage', labelKey: 'nav.manage', hintKey: 'nav.manageHint', icon: Settings2 },
-  { id: 'ontology-hub', labelKey: 'nav.ontology', hintKey: 'nav.ontologyHint', icon: GitMerge },
-  { id: 'models', labelKey: 'nav.models', hintKey: 'nav.modelsHint', icon: Cpu },
+  { id: 'explore', labelKey: 'nav.explore', hintKey: 'nav.exploreHint', icon: ExploreGraphIcon, tone: '#7fd0ff' },
+  { id: 'analyze', labelKey: 'nav.analyze', hintKey: 'nav.analyzeHint', icon: ReasoningIcon, tone: '#c4a5ff' },
+  { id: 'decisions', labelKey: 'nav.decisions', hintKey: 'nav.decisionsHint', icon: DecisionsIcon, tone: '#f2b66d' },
+  { id: 'enrich', labelKey: 'nav.enrich', hintKey: 'nav.enrichHint', icon: DataEnrichIcon, tone: '#56d3a0' },
+  { id: 'manage', labelKey: 'nav.manage', hintKey: 'nav.manageHint', icon: GovernanceIcon, tone: '#7dd3c8' },
+  { id: 'ontology-hub', labelKey: 'nav.ontology', hintKey: 'nav.ontologyHint', icon: OntologyHubIcon, tone: '#9bb8ff' },
+  { id: 'models', labelKey: 'nav.models', hintKey: 'nav.modelsHint', icon: ModelsIcon, tone: '#f3a6b8' },
 ];
 
 function readInitialWorkspace(): WorkspaceId {
@@ -508,14 +512,16 @@ const shellStyles = `
   .app-rail {
     width: 160px;
     min-height: 0;
-    padding: 20px 12px;
+    padding: 16px 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     border-right: 1px solid var(--panel-border);
     background: #080808;
     backdrop-filter: blur(18px);
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(232, 234, 237, 0.16) transparent;
   }
 
   .brand-pill {
@@ -552,31 +558,107 @@ const shellStyles = `
   }
 
   .nav-button {
+    position: relative;
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-muted);
-    border-radius: 18px;
-    min-height: 72px;
+    border-radius: 16px;
+    min-height: 64px;
+    padding: 7px 6px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 5px;
     cursor: pointer;
-    transition: 160ms ease;
+    transition: background 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .nav-button::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    width: 3px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--nav-tone, var(--accent-strong));
+    box-shadow: 0 0 10px color-mix(in srgb, var(--nav-tone, var(--accent-strong)) 65%, transparent);
+    transform: translateY(-50%) scaleY(0.35);
+    opacity: 0;
+    transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .nav-icon-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    color: color-mix(in srgb, var(--nav-tone, #d5d8de) 36%, #c8cfd8);
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.055) 0%,
+      rgba(255, 255, 255, 0.015) 100%
+    );
+    border: 1px solid rgba(232, 234, 237, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: transform 180ms ease, color 180ms ease, background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .nav-icon-badge svg {
+    transition: transform 180ms ease, filter 180ms ease;
   }
 
   .nav-button:hover {
     color: var(--text-main);
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.045);
     border-color: rgba(232, 234, 237, 0.14);
+  }
+
+  .nav-button:hover .nav-icon-badge {
+    color: color-mix(in srgb, var(--nav-tone, #f4f6f8) 82%, #ffffff);
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--nav-tone, #ffffff) 16%, rgba(255, 255, 255, 0.04)) 0%,
+      rgba(255, 255, 255, 0.02) 100%
+    );
+    border-color: color-mix(in srgb, var(--nav-tone, #e8eaed) 34%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 4px 12px -4px color-mix(in srgb, var(--nav-tone, #ffffff) 32%, transparent);
+    transform: translateY(-1px);
   }
 
   .nav-button[data-active='true'] {
     color: var(--text-main);
     background: var(--ws-facet);
-    border-color: rgba(232, 234, 237, 0.28);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
+    border-color: color-mix(in srgb, var(--nav-tone, #e8eaed) 34%, rgba(232, 234, 237, 0.24));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 6px 18px -10px color-mix(in srgb, var(--nav-tone, #ffffff) 30%, transparent);
+  }
+
+  .nav-button[data-active='true']::before {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1);
+  }
+
+  .nav-button[data-active='true'] .nav-icon-badge {
+    color: var(--nav-tone, #f4f6f8);
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--nav-tone, #ffffff) 22%, rgba(255, 255, 255, 0.05)) 0%,
+      color-mix(in srgb, var(--nav-tone, #ffffff) 6%, rgba(16, 18, 22, 0.6)) 100%
+    );
+    border-color: color-mix(in srgb, var(--nav-tone, #e8eaed) 48%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 0 14px -3px color-mix(in srgb, var(--nav-tone, #ffffff) 45%, transparent);
+  }
+
+  .nav-button[data-active='true'] .nav-icon-badge svg {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--nav-tone, #ffffff) 45%, transparent));
   }
 
   .nav-button[data-receiving='true'] {
@@ -606,7 +688,16 @@ const shellStyles = `
 
   .locale-button {
     margin-top: auto;
-    min-height: 52px;
+    min-height: 44px;
+    flex-direction: row;
+    gap: 6px;
+    border-radius: 12px;
+    border-color: rgba(232, 234, 237, 0.09);
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .locale-button::before {
+    display: none;
   }
 
   .workspace-shell {
@@ -1165,6 +1256,22 @@ const shellStyles = `
       padding: 14px 9px;
     }
 
+    .nav-button::before {
+      left: 2px;
+      height: 20px;
+    }
+
+    .nav-icon-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+    }
+
+    .locale-button {
+      flex-direction: column;
+      gap: 3px;
+    }
+
     .landing-shell {
       padding: 4px 16px 20px;
       gap: 36px;
@@ -1186,6 +1293,10 @@ const shellStyles = `
     .star-map-float,
     .star-map-deck--core,
     .star-map-hub-glow,
+    .nav-button,
+    .nav-button::before,
+    .nav-icon-badge,
+    .nav-icon-badge svg,
     .landing-cta-primary,
     .landing-cta-secondary {
       animation: none;
@@ -1613,17 +1724,20 @@ export default function App() {
           >
             <span className="brand-pill-text">{t('nav.brandTitle')}</span>
           </button>
-          {navItems.map(({ id, labelKey, hintKey, icon: Icon }) => (
+          {navItems.map(({ id, labelKey, hintKey, icon: Icon, tone }) => (
             <button
               key={id}
               className="nav-button"
+              style={{ '--nav-tone': tone } as CSSProperties}
               data-nav={id}
               data-active={activeWorkspace === id}
               data-receiving={id === "decisions" && decisionReceiving ? "true" : undefined}
               onClick={() => switchWorkspace(id)}
               title={t(hintKey)}
             >
-              <Icon size={20} />
+              <span className="nav-icon-badge">
+                <Icon size={21} />
+              </span>
               <span className="nav-label">{t(labelKey)}</span>
             </button>
           ))}
@@ -1633,6 +1747,7 @@ export default function App() {
             title={locale === 'zh' ? t('locale.switchToEn') : t('locale.switchToZh')}
             onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
           >
+            <LocaleIcon size={15} />
             <span className="nav-label">{locale === 'zh' ? t('locale.labelEn') : t('locale.labelZh')}</span>
           </button>
         </aside>
