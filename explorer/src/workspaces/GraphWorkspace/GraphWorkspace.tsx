@@ -53,6 +53,7 @@ import { shouldFetchTemporalBounds, shouldFetchTemporalSnapshot } from "./tempor
 import { createTemporalSnapshotGuards, type TemporalSnapshotResponse } from "./temporalSnapshotGuards";
 import { SMALL_GRAPH_MAX_NODES } from "./smallGraphLayout";
 import { buildRealtimeEdgeAttributes } from "./realtimeGraphAttributes";
+import { syncGraphLayerVisibility } from "./graphLayerVisibility";
 import { isOntologyNodeType, readOntologyLayerVisible, writeOntologyLayerVisible } from "./ontologyLayer";
 import { isVocabularyNodeType, readVocabularyLayerVisible, writeVocabularyLayerVisible } from "./vocabularyLayer";
 import type { LinkPrediction, PathResponse } from "./GraphInspectorPanel";
@@ -1446,6 +1447,17 @@ function GraphWorkspaceView({ externalFocusNodeId, externalFocusToken, onDirtyCh
     onGraphReady: applyGraphReadySummary,
     onProgress: handleLoadProgress,
   });
+
+  useEffect(() => {
+    if (!summary) {
+      return;
+    }
+    // Cached loads do not rebuild the store, so the switch must hide nodes already on screen.
+    if (syncGraphLayerVisibility(graph, showVocabulary, showOntology)) {
+      setGraphVersion((current) => current + 1);
+      sceneRef.current?.getRuntime()?.requestRender();
+    }
+  }, [showOntology, showVocabulary, summary]);
 
   const graphLoadErrorMessage = isGraphLoadError
     ? (graphLoadError instanceof Error ? graphLoadError.message : t("graph.unknownError"))

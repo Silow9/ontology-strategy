@@ -1678,7 +1678,7 @@ export function resolveNodeElementStyle(
     forceLabel,
     label: forceLabel ? label : "",
     zIndex: forceLabel && stateConfig.zIndex === 0 ? 1 : stateConfig.zIndex,
-    hidden: false,
+    hidden: Boolean(attrs.hidden) || Boolean(attrs.layerHidden),
     borderColor: resolveNodeBorderColor(theme, zoomTier, state, nodeVariant, attrs, color),
     borderSize: Math.max(
       0.4,
@@ -1872,7 +1872,7 @@ export function resolveEdgeElementStyle(
       : Math.min(rawSize, interactionMaxSize);
 
   return {
-    hidden: false,
+    hidden: Boolean(attrs.hidden) || Boolean(attrs.layerHidden),
     type: useCurvedRenderer
       ? (straightType === "arrow" ? "curvedArrow" : "curve")
       : straightType,

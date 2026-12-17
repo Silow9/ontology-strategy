@@ -22,7 +22,7 @@ export function getSemanticNodeColor(
 export function buildGraphColorLegend(graph: Graph, theme: GraphTheme = GRAPH_THEME): GraphColorLegendItem[] {
   const entries = new Map<string, GraphColorLegendItem>();
   graph.forEachNode((_id, attrs) => {
-    if (attrs.hidden) return;
+    if (attrs.hidden || attrs.layerHidden) return;
     const group = String(attrs.semanticGroup || attrs.nodeType || "entity");
     // Focused clones bake interaction colors into baseColor; keep those out of the semantic key.
     const color = String(attrs.semanticBaseColor || getSemanticNodeColor(attrs as NodeAttributes, theme));

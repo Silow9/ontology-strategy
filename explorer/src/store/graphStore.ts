@@ -53,6 +53,8 @@ export interface NodeAttributes {
 
   nodeType: string;
   content: string;
+  hidden?: boolean;
+  layerHidden?: boolean;
   valid_from?: string | null;
   valid_until?: string | null;
   properties: Record<string, any>;
@@ -93,6 +95,8 @@ export interface EdgeAttributes {
  
   edgeType: string;
   weight: number;
+  hidden?: boolean;
+  layerHidden?: boolean;
   properties: Record<string, any>;
 }
 
