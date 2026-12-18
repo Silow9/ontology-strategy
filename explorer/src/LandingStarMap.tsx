@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/messages';
 
@@ -81,6 +81,92 @@ const FLOWS = [
 const INNER_RADIUS = 150;
 const OUTER_RADIUS = 258;
 const STAGE_RADIUS = 210;
+
+const ENTITY_RING_SPECS = [
+  { key: 'landing.entities.operator', color: '#d4a8b0', verb: 'landing.entities.operates' },
+  { key: 'landing.entities.machine', color: '#8fb8a4', verb: 'landing.entities.processes' },
+  { key: 'landing.entities.material', color: '#c9aa7e', verb: 'landing.entities.follows' },
+  { key: 'landing.entities.method', color: '#b4a6cc', verb: 'landing.entities.adapts' },
+  { key: 'landing.entities.environment', color: '#91b9d4', verb: 'landing.entities.affects' },
+] as const;
+
+const ENTITY_START_ANGLE = 236;
+const ENTITY_SOURCE_TRIM = 24;
+const ENTITY_TARGET_TRIM = 28;
+
+const ENTITY_ORBIT = (() => {
+  const steps = 720;
+  const samples: { angle: number; length: number }[] = [{ angle: 0, length: 0 }];
+  let total = 0;
+  let previous = project(0, STAGE_RADIUS);
+  for (let i = 1; i <= steps; i += 1) {
+    const angle = (i * 360) / steps;
+    const current = project(angle, STAGE_RADIUS);
+    total += Math.hypot(current.x - previous.x, current.y - previous.y);
+    samples.push({ angle, length: total });
+    previous = current;
+  }
+
+  const lengthAtAngle = (targetAngle: number): number => {
+    const normalized = ((targetAngle % 360) + 360) % 360;
+    const index = Math.round((normalized / 360) * steps);
+    return samples[Math.min(steps, Math.max(0, index))].length;
+  };
+
+  const angleAtLength = (targetLength: number): number => {
+    const wrapped = ((targetLength % total) + total) % total;
+    let low = 0;
+    let high = steps;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (samples[mid].length < wrapped) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return samples[low].angle;
+  };
+
+  const startLength = lengthAtAngle(ENTITY_START_ANGLE);
+  const segmentLength = total / ENTITY_RING_SPECS.length;
+
+  const nodes: StarNode[] = ENTITY_RING_SPECS.map((item, index) => ({
+    ...project(angleAtLength(startLength + index * segmentLength), STAGE_RADIUS),
+    key: item.key,
+    color: item.color,
+    r: 9.5,
+  }));
+
+  const relations = ENTITY_RING_SPECS.map((item, index) => {
+    const segStart = startLength + index * segmentLength;
+    const fromAngle = angleAtLength(segStart + ENTITY_SOURCE_TRIM);
+    const toRaw = angleAtLength(segStart + segmentLength - ENTITY_TARGET_TRIM);
+    const toAngle = toRaw > fromAngle ? toRaw : toRaw + 360;
+    const midAngle = angleAtLength(segStart + segmentLength / 2);
+    return {
+      id: `star-map-arrow-${index}`,
+      key: item.verb,
+      color: item.color,
+      d: arcPath(fromAngle, toAngle, STAGE_RADIUS),
+      label: project(midAngle, STAGE_RADIUS),
+    };
+  });
+
+  const cometPoints = Array.from({ length: 97 }, (_, i) =>
+    project(ENTITY_START_ANGLE + (i * 360) / 96, STAGE_RADIUS),
+  );
+  const cometPath =
+    cometPoints
+      .map((point, i) => `${i === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
+      .join(' ') + ' Z';
+
+  return { nodes, relations, cometPath };
+})();
+
+const ENTITY_NODES = ENTITY_ORBIT.nodes;
+const ENTITY_RELATIONS = ENTITY_ORBIT.relations;
+const ENTITY_COMET_PATH = ENTITY_ORBIT.cometPath;
 
 const STAGE_NODES: StarNode[] = FLOWS.flatMap((flow) =>
   flow.stages.map((stage) => ({
@@ -445,10 +531,163 @@ function StarBody({
   );
 }
 
+function EntityLayer() {
+  const { locale, t } = useI18n();
+  return (
+    <g className="star-map-entities">
+      <defs>
+        <linearGradient id="star-map-verb-pill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="rgba(18, 25, 35, 0.86)" />
+          <stop offset="100%" stopColor="rgba(10, 14, 20, 0.78)" />
+        </linearGradient>
+        <filter id="star-map-verb-halo" x="-60%" y="-80%" width="220%" height="260%">
+          <feGaussianBlur stdDeviation="7" />
+        </filter>
+        <filter id="star-map-verb-glow" x="-25%" y="-40%" width="150%" height="180%">
+          <feDropShadow dx="0" dy="0" stdDeviation="2.4" floodColor="#cfe5f7" floodOpacity="0.34" />
+          <feDropShadow dx="0" dy="1" stdDeviation="1" floodColor="#07080a" floodOpacity="0.88" />
+        </filter>
+        {ENTITY_RELATIONS.map(({ id, color }) => (
+          <marker
+            key={id}
+            id={id}
+            markerUnits="userSpaceOnUse"
+            markerWidth="9"
+            markerHeight="9"
+            refX="7.5"
+            refY="4.5"
+            orient="auto"
+          >
+            <path d="M1 1.4 L8 4.5 L1 7.6 L2.7 4.5 Z" fill={color} fillOpacity="0.9" />
+          </marker>
+        ))}
+      </defs>
+
+      <g>
+        {ENTITY_NODES.map((node) => {
+          const d = curve(HUB, node);
+          return (
+            <g key={`hub-${node.key}`}>
+              <path d={d} stroke={node.color} className="star-map-link star-map-link--bloom" />
+              <path d={d} stroke={node.color} className="star-map-link star-map-entity-spoke" />
+            </g>
+          );
+        })}
+      </g>
+
+      <path d={ringPath(STAGE_RADIUS)} className="star-map-entity-orbit" />
+
+      {ENTITY_RELATIONS.map(({ id, key, color, d }) => (
+        <g key={`arc-${key}`}>
+          <path d={d} stroke={color} className="star-map-relation star-map-relation--bloom" />
+          <path d={d} stroke={color} className="star-map-relation" markerEnd={`url(#${id})`} />
+        </g>
+      ))}
+
+      <g className="star-map-comet">
+        <animateMotion dur="22s" repeatCount="indefinite" rotate="auto" path={ENTITY_COMET_PATH} />
+        {COMET_BITS.map((bit, index) => (
+          <circle
+            key={`entity-comet-${index}`}
+            cx={-bit.along}
+            cy={bit.scatter}
+            r={bit.r}
+            fill="#f7fbff"
+            opacity={bit.opacity * 0.85}
+          />
+        ))}
+      </g>
+
+      {ENTITY_RELATIONS.map(({ key, color, label }, index) => {
+        const text = t(key);
+        const pillWidth = Math.max(52, text.length * (locale === 'zh' ? 17 : 8.5) + 22);
+        return (
+          <g
+            key={key}
+            className="star-map-verb-badge"
+            style={{
+              '--star-float': '1.6px',
+              '--star-float-delay': `${(-(index * 1.15) % 7).toFixed(2)}s`,
+              '--star-float-duration': `${(6.4 + (index % 3) * 0.7).toFixed(2)}s`,
+            } as CSSProperties}
+          >
+            <ellipse
+              cx={label.x}
+              cy={label.y}
+              rx={pillWidth * 0.62}
+              ry={16}
+              fill={color}
+              opacity={0.14}
+              filter="url(#star-map-verb-halo)"
+            />
+            <rect
+              x={label.x - pillWidth / 2}
+              y={label.y - 13}
+              width={pillWidth}
+              height={26}
+              rx={13}
+              fill="url(#star-map-verb-pill)"
+              stroke={color}
+              className="star-map-verb-plate"
+            />
+            <text
+              x={label.x}
+              y={label.y}
+              textAnchor="middle"
+              dy="0.35em"
+              className="star-map-verb"
+              filter="url(#star-map-verb-glow)"
+            >
+              {text}
+            </text>
+          </g>
+        );
+      })}
+
+      {ENTITY_NODES.map((node, index) => (
+        <StarBody key={node.key} point={node} color={node.color} radius={node.r} spiked motion={index + 1} />
+      ))}
+
+      <g className="star-map-labels" filter="url(#star-map-ink)">
+        {ENTITY_NODES.map((node) => {
+          const at = labelOffset(node, node.r + 22);
+          return (
+            <text key={node.key} x={at.x} y={at.y} textAnchor={labelAnchor(node)} className="star-map-label">
+              {t(node.key)}
+            </text>
+          );
+        })}
+      </g>
+    </g>
+  );
+}
+
+const VIEWS = [
+  { id: 'entities', label: 'landing.view.entities' },
+  { id: 'decisions', label: 'landing.view.decisions' },
+] as const;
+
 export function LandingStarMap() {
   const { t } = useI18n();
+  const [view, setView] = useState<(typeof VIEWS)[number]['id']>('entities');
   return (
-    <svg className="star-map" viewBox="-48 8 1096 544" role="img" aria-label={t('landing.previewLabel')}>
+    <>
+      <div className="landing-view-switch" role="group" aria-label={t('landing.view.label')}>
+        {VIEWS.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>
+            {t(label)}
+          </button>
+        ))}
+      </div>
+      <StarMap entities={view === 'entities'} />
+    </>
+  );
+}
+
+function StarMap({ entities }: { entities: boolean }) {
+  const { t } = useI18n();
+  return (
+    <svg className="star-map" viewBox="-48 8 1096 544" role="img" aria-label={t(entities ? 'landing.entities.previewLabel' : 'landing.previewLabel')}>
       <defs>
         <radialGradient id="star-map-hub" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#ffffff" />
@@ -521,18 +760,45 @@ export function LandingStarMap() {
             className={tick.major ? 'star-map-tick star-map-tick--major' : 'star-map-tick'}
           />
         ))}
-        {FLOW_SECTORS.map((sector) => (
+        {!entities && FLOW_SECTORS.map((sector) => (
           <path key={`${sector.key}-fill`} d={sector.fill} fill={sector.color} className="star-map-sector" />
         ))}
-        {FLOW_BOUNDS.map((bound, index) => (
+        {!entities && FLOW_BOUNDS.map((bound, index) => (
           <line key={`bound-${index}`} x1={bound.x1} y1={bound.y1} x2={bound.x2} y2={bound.y2} className="star-map-bound" />
         ))}
-        {FLOW_SECTORS.map((sector) => (
+        {!entities && FLOW_SECTORS.map((sector) => (
           <path key={`${sector.key}-arc`} d={sector.arc} stroke={sector.color} className="star-map-arc" />
         ))}
         <line x1={SPINE_TOP.x} y1={SPINE_TOP.y} x2={SPINE_BOTTOM.x} y2={SPINE_BOTTOM.y} className="star-map-spine" stroke="url(#star-map-spine)" />
       </g>
 
+      {entities ? <EntityLayer /> : <DecisionLayer />}
+
+      <g className="star-map-hub">
+        <circle cx={HUB.x} cy={HUB.y} r={36} fill="url(#star-map-hub)" className="star-map-hub-glow" />
+        <ellipse
+          cx={HUB.x}
+          cy={HUB.y}
+          rx={46}
+          ry={13}
+          className="star-map-hub-ring"
+          transform={`rotate(${TILT_DEG} ${HUB.x} ${HUB.y})`}
+        />
+        <ellipse cx={HUB.x} cy={HUB.y} rx={62} ry={0.55} fill="#f7fbff" opacity={0.55} />
+        <ellipse cx={HUB.x} cy={HUB.y} rx={0.45} ry={34} fill="#f7fbff" opacity={0.32} />
+        <circle cx={HUB.x} cy={HUB.y} r={2.1} fill="#ffffff" />
+        <text x={HUB.x} y={HUB.y - 46} textAnchor="middle" className="star-map-label star-map-label--hub" filter="url(#star-map-ink)">
+          {t(entities ? 'landing.entities.workshop' : HUB.key)}
+        </text>
+      </g>
+    </svg>
+  );
+}
+
+function DecisionLayer() {
+  const { t } = useI18n();
+  return (
+    <>
       <g>
         {LINKS.map((link) => {
           const d = curve(link.from, link.to);
@@ -632,21 +898,6 @@ export function LandingStarMap() {
 
       <StarBody point={DECISION} color={DECISION.color} radius={DECISION.r} spiked motion={17} />
 
-      <g className="star-map-hub">
-        <circle cx={HUB.x} cy={HUB.y} r={36} fill="url(#star-map-hub)" className="star-map-hub-glow" />
-        <ellipse
-          cx={HUB.x}
-          cy={HUB.y}
-          rx={46}
-          ry={13}
-          className="star-map-hub-ring"
-          transform={`rotate(${TILT_DEG} ${HUB.x} ${HUB.y})`}
-        />
-        <ellipse cx={HUB.x} cy={HUB.y} rx={62} ry={0.55} fill="#f7fbff" opacity={0.55} />
-        <ellipse cx={HUB.x} cy={HUB.y} rx={0.45} ry={34} fill="#f7fbff" opacity={0.32} />
-        <circle cx={HUB.x} cy={HUB.y} r={2.1} fill="#ffffff" />
-      </g>
-
       <g className="star-map-labels" filter="url(#star-map-ink)">
         {STAGE_NODES.map((node) => {
           const at = labelOffset(node, node.r + 18);
@@ -672,10 +923,7 @@ export function LandingStarMap() {
         >
           {t(DECISION.key)}
         </text>
-        <text x={HUB.x} y={HUB.y - 46} textAnchor="middle" className="star-map-label star-map-label--hub">
-          {t(HUB.key)}
-        </text>
       </g>
-    </svg>
+    </>
   );
 }
