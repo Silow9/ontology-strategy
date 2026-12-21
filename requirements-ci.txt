@@ -7434,9 +7434,9 @@ typer==0.26.8 \
     #   spacy
     #   transformers
     #   weasel
-typesafe-sdk==0.7.1 \
-    --hash=sha256:495ce9d81733b4f95edcb156e95042a7ec4bfd59972a1150ffa8ce1e11f85a54 \
-    --hash=sha256:9d04eee13b5f64bbbe6f8e96cf40e3f39ca4efc934a1f4f39490cb9a43e9d2ad
+typesafe-sdk==0.7.6 \
+    --hash=sha256:a558ed92367a1ff6bac9c69e072e845f730515cbd604e383da879b5b4a16371b \
+    --hash=sha256:f2d9757bee46f7435c405ecb5763344b14daecd5043f176eac291a8b5ca33609
     # via
     #   semantica (pyproject.toml)
 typing-extensions==4.16.0 \
